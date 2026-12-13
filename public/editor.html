@@ -303,7 +303,7 @@
       <label class="field">Description <span class="hint">Optional</span><textarea class="input" id="s-desc" maxlength="500" rows="2">${esc(quiz.description)}</textarea></label>
       <div class="row" style="align-items:flex-start">
         <label class="field" style="flex:1">Category<select class="input" id="s-cat">${categories.map((c) => `<option ${c === quiz.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
-        <label class="field" style="flex:1">Who can see it<select class="input" id="s-vis"><option value="private" ${quiz.visibility === 'private' ? 'selected' : ''}>Only me</option><option value="public" ${quiz.visibility === 'public' ? 'selected' : ''}>Everyone (Discover)</option></select></label>
+        <label class="field" style="flex:1">Who can see it<select class="input" id="s-vis"><option value="private" ${quiz.visibility === 'private' ? 'selected' : ''}>Only me</option><option value="public" ${quiz.visibility === 'public' ? 'selected' : ''}>All hosts on this site</option></select></label>
       </div>
       <div class="field" style="margin-bottom:6px">Cover icon</div>
       <div class="emojis" id="s-emojis">${QS.EMOJIS.map((x) => `<button type="button" class="${x === quiz.emoji ? 'on' : ''}">${x}</button>`).join('')}</div>

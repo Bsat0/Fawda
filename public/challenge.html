@@ -37,7 +37,7 @@
 
   let attempt = null, cur = null, timerT = null, started = 0, answered = false, nextT = null;
   const ord = (n) => n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : (n % 10 < 4 ? n % 10 : 0)] || 'th');
-  const board = (lb) => lb.length ? `<div class="stack board">${lb.slice(0, 10).map((p) => `<div class="leader"><span class="rk">${p.rank}</span><span>${esc(p.avatar)}</span><span class="nm">${esc(p.name)}</span><span>${QS.num(p.score)}</span></div>`).join('')}</div>` : '<p class="muted">No one has played yet. Be the first!</p>';
+  const board = (lb) => lb.length ? `<div class="stack board">${lb.slice(0, 10).map((p) => `<div class="leader"><span class="rk">${p.rank}</span>${QS.badge(p.avatar, p.color, 32)}<span class="nm">${esc(p.name)}</span><span>${QS.num(p.score)}</span></div>`).join('')}</div>` : '<p class="muted">No one has played yet. Be the first!</p>';
 
   function fail(msg) {
     screen.innerHTML = `<div class="centered"><div class="panel center"><div class="bigav">🤔</div><h2>${esc(msg)}</h2><a class="btn" href="/play.html">Enter another code</a></div></div>`;
@@ -64,23 +64,23 @@
     } else return fail('No challenge code given.');
 
     document.title = title + ' — QuizSpark';
-    let avatar = (user && user.avatar) || localStorage.getItem('qs_avatar') || QS.AVATARS[0];
+    const me = { avatar: localStorage.getItem('qs_avatar') || QS.AVATARS[0], color: localStorage.getItem('qs_color') || QS.CHAR_COLORS[0] };
     screen.innerHTML = `<div class="centered"><form class="panel" id="f">
       <div class="center"><div class="bigav">${esc(emoji)}</div><h2 style="margin:8px 0 4px">${esc(title)}</h2><p class="muted small">${meta}</p>${desc ? `<p>${esc(desc)}</p>` : ''}</div>
       <div id="err" class="error-box hidden"></div>
-      ${code ? `<label class="field">Your name <span class="hint">So your result shows on the leaderboard</span><input class="input" id="name" maxlength="20" value="${esc(localStorage.getItem('qs_nick') || (user ? user.displayName : ''))}" required></label>
-        <div class="field" style="margin-bottom:6px">Avatar</div><div id="avs"></div>` : ''}
+      ${code ? `<label class="field">Your name <span class="hint">So your result shows on the leaderboard</span><input class="input" id="name" maxlength="20" value="${esc(localStorage.getItem('qs_nick') || '')}" required></label>
+        <div class="field center" style="margin-bottom:6px">Choose your character</div><div id="avs"></div>` : ''}
       <button class="btn block lg teal" style="margin-top:16px">Start ▶</button>
       ${code ? `<h3 style="margin-top:22px">Leaderboard</h3>${board(lb)}` : ''}
     </form></div>`;
-    if (code) QS.avatarPicker(QS.$('#avs'), avatar, (a) => { avatar = a; });
+    if (code) QS.characterPicker(QS.$('#avs'), me);
     QS.$('#f').onsubmit = async (e) => {
       e.preventDefault();
       const name = code ? QS.$('#name').value.trim() : '';
       if (code && !name) { QS.$('#err').textContent = 'Type your name first.'; QS.$('#err').classList.remove('hidden'); return; }
       try {
-        if (name) { localStorage.setItem('qs_nick', name); localStorage.setItem('qs_avatar', avatar); }
-        attempt = await QS.api('POST', '/api/solo/start', code ? { code, name, avatar } : { quizId: practiceId, avatar });
+        if (name) { localStorage.setItem('qs_nick', name); localStorage.setItem('qs_avatar', me.avatar); localStorage.setItem('qs_color', me.color); }
+        attempt = await QS.api('POST', '/api/solo/start', code ? { code, name, avatar: me.avatar, color: me.color } : { quizId: practiceId, avatar: me.avatar, color: me.color });
         next();
       } catch (ex) { QS.$('#err').textContent = ex.message; QS.$('#err').classList.remove('hidden'); }
     };
@@ -154,7 +154,6 @@
       ${code ? `<h3>Leaderboard</h3>${board(lb)}` : ''}
       <div class="row" style="justify-content:center;margin-top:18px">
         <a class="btn" href="${location.pathname + location.search}">Play again</a>
-        ${user ? '<a class="btn secondary" href="/dashboard.html#results">My results</a>' : '<a class="btn secondary" href="/login.html?mode=register&next=/dashboard.html">Save my scores</a>'}
       </div></div></div>`;
     if (pct >= 80 || f.rank === 1) { QS.sfx.win(); QS.confetti(); }
   }

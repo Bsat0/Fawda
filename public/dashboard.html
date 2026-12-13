@@ -39,7 +39,7 @@
     <button data-tab="quizzes">My quizzes</button>
     <button data-tab="challenges">Challenges</button>
     <button data-tab="reports">Reports</button>
-    <button data-tab="results">My results</button>
+    <button data-tab="hosts" id="hosts-tab" class="hidden">Hosts</button>
     <button data-tab="profile">Profile</button>
   </div>
 
@@ -47,26 +47,17 @@
     <div class="quick">
       <a class="card" href="/editor.html"><span class="ic" style="background:var(--spark)">✏️</span><span><b>Create a quiz</b><br><span class="small muted">Type or paste questions</span></span></a>
       <a class="card" href="#quizzes"><span class="ic" style="background:var(--violet)">📺</span><span><b>Host a live game</b><br><span class="small muted">Pick a quiz, show the PIN</span></span></a>
-      <a class="card" href="/play.html"><span class="ic" style="background:var(--teal)">🎮</span><span><b>Join a game</b><br><span class="small muted">Play with a PIN</span></span></a>
-      <a class="card" href="/discover.html"><span class="ic" style="background:#2f80ed">🔎</span><span><b>Discover</b><br><span class="small muted">Ready-made quizzes</span></span></a>
+      <a class="card" href="/discover.html"><span class="ic" style="background:#2f80ed">📚</span><span><b>Quiz library</b><br><span class="small muted">Ready-made quizzes</span></span></a>
+      <a class="card" href="#reports"><span class="ic" style="background:var(--teal)">📊</span><span><b>Reports</b><br><span class="small muted">Who won, what was hard</span></span></a>
     </div>
-    <div class="two">
-      <div>
-        <div class="section-title"><h2>🎤 As a creator</h2></div>
-        <div class="stats" id="creator-stats"></div>
-      </div>
-      <div>
-        <div class="section-title"><h2>🎮 As a player</h2></div>
-        <div class="stats" id="player-stats"></div>
-      </div>
-    </div>
+    <div class="stats" id="creator-stats"></div>
     <div class="two">
       <div>
         <div class="section-title"><h2>Recent quizzes</h2><div class="spacer"></div><a class="btn ghost sm" href="#quizzes">All ➜</a></div>
         <div id="recent-quizzes"></div>
       </div>
       <div>
-        <div class="section-title"><h2>Recent games</h2><div class="spacer"></div><a class="btn ghost sm" href="#results">All ➜</a></div>
+        <div class="section-title"><h2>Recent games</h2><div class="spacer"></div><a class="btn ghost sm" href="#reports">All ➜</a></div>
         <div id="recent-results"></div>
       </div>
     </div>
@@ -91,9 +82,16 @@
     <div id="report-list"></div>
   </section>
 
-  <section data-panel="results" class="hidden">
-    <p class="muted">Every game you play while logged in shows up here.</p>
-    <div id="result-list"></div>
+  <section data-panel="hosts" class="hidden">
+    <div class="card" style="margin-bottom:20px">
+      <h2>Invite a host</h2>
+      <p class="muted">Make a sign-up link and send it to someone (a leader or teacher). They create their own account and can make and host their own games. Each link works once. Players never need a link — only hosts.</p>
+      <div class="row"><input class="input" id="inv-note" maxlength="60" placeholder="Who is it for? (optional, e.g. Chief Ali)" style="max-width:340px;margin:0"><button class="btn" id="inv-make">＋ Make invite link</button></div>
+    </div>
+    <div class="section-title"><h2>Invite links not used yet</h2></div>
+    <div id="inv-list" style="margin-bottom:24px"></div>
+    <div class="section-title"><h2>Hosts</h2></div>
+    <div id="host-list"></div>
   </section>
 
   <section data-panel="profile" class="hidden">
@@ -214,11 +212,11 @@
   const loaders = {
     async overview() {
       const d = await QS.api('GET', '/api/dashboard');
-      QS.$('#creator-stats').innerHTML = stat(d.creator.quizzes, 'Quizzes') + stat(d.creator.games, 'Live games hosted') + stat(d.creator.challenges, 'Challenges') + stat(QS.num(d.creator.playersReached), 'Players reached');
-      QS.$('#player-stats').innerHTML = stat(d.player.played, 'Games played') + stat(d.player.wins, 'Wins 🏆') + stat(QS.num(d.player.points), 'Total points') + stat(d.player.accuracy == null ? '—' : d.player.accuracy + '%', 'Accuracy');
-      QS.$('#recent-results').innerHTML = d.history.length ? `<div class="list">${d.history.slice(0, 4).map(resultRow).join('')}</div>`
-        : empty('🎮', 'No games played yet', 'Join a game with a PIN while logged in and your scores land here.', '<a class="btn teal sm" href="/play.html">Join a game</a>');
-      results = d.history;
+      QS.$('#creator-stats').innerHTML = stat(d.creator.quizzes, 'Quizzes') + stat(d.creator.questions, 'Questions written') + stat(d.creator.games, 'Live games hosted') + stat(d.creator.challenges, 'Challenges') + stat(QS.num(d.creator.playersReached), 'Players reached');
+      const { reports } = await QS.api('GET', '/api/reports');
+      QS.$('#recent-results').innerHTML = reports.length ? `<div class="list">${reports.slice(0, 4).map((r) => `<div class="list-row"><div class="em">${esc(r.emoji)}</div>
+        <a class="main" href="/report.html?id=${r.id}"><b>${esc(r.title)}</b><span class="small muted">${QS.when(r.endedAt)} · ${r.players} player${r.players === 1 ? '' : 's'}${r.winner ? ' · 🏆 ' + esc(r.winner) : ''}</span></a></div>`).join('')}</div>`
+        : empty('🎮', 'No games yet', 'Host a quiz and its results land here.', '<a class="btn sm" href="#quizzes">Host a quiz</a>');
       if (!loaded.quizzes) { loaded.quizzes = true; loadQuizzes(); }
     },
     quizzes: loadQuizzes,
@@ -244,10 +242,18 @@
         </div>`).join('')}</div>`
         : empty('📊', 'No reports yet', 'After you host a game or run a challenge, its results show up here.');
     },
-    async results() {
-      if (!results) results = (await QS.api('GET', '/api/dashboard')).history;
-      QS.$('#result-list').innerHTML = results.length ? `<div class="list">${results.map(resultRow).join('')}</div>`
-        : empty('🎮', 'No games played yet', 'Join a game while logged in and it will be saved here.', '<a class="btn teal sm" href="/play.html">Join a game</a>');
+    async hosts() {
+      const { hosts, invites } = await QS.api('GET', '/api/invites');
+      const link = (c) => location.origin + '/login.html?invite=' + c;
+      QS.$('#inv-list').innerHTML = invites.length ? `<div class="list">${invites.map((i) => `<div class="list-row"><div class="em">✉️</div>
+        <div class="main"><b>${esc(i.note || 'Invite link')}</b><span class="small muted" style="word-break:break-all">${esc(link(i.code))}</span></div>
+        <button class="btn sm" data-inv-copy="${i.code}">Copy link</button><button class="btn ghost sm" data-inv-del="${i.code}" style="color:var(--danger)">Cancel</button></div>`).join('')}</div>`
+        : '<p class="muted">No open invite links.</p>';
+      QS.$('#host-list').innerHTML = hosts.length ? `<div class="list">${hosts.map((h) => `<div class="list-row"><div class="em">${esc(h.avatar)}</div>
+        <div class="main"><b>${esc(h.displayName)}</b><span class="small muted">@${esc(h.username)} · joined ${QS.when(h.createdAt)} · ${h.quizzes} quiz${h.quizzes === 1 ? '' : 'zes'}</span></div>
+        <span class="pill ${h.disabled ? 'off' : 'ok'}">${h.disabled ? 'Turned off' : 'Active'}</span>
+        <button class="btn ${h.disabled ? 'secondary' : 'ghost'} sm" data-host-toggle="${h.id}" data-off="${h.disabled ? 1 : 0}">${h.disabled ? 'Turn back on' : 'Turn off'}</button></div>`).join('')}</div>`
+        : '<p class="muted">No other hosts yet. Make an invite link above.</p>';
     },
     profile() {
       QS.$('#p-name').value = user.displayName;
@@ -255,7 +261,27 @@
       QS.avatarPicker(QS.$('#p-avatars'), user.avatar, (a) => { user.avatar = a; });
     },
   };
-  let results = null;
+  if (user.isOwner) QS.$('#hosts-tab').classList.remove('hidden');
+  QS.$('#inv-make').onclick = async () => {
+    try {
+      const r = await QS.api('POST', '/api/invites', { note: QS.$('#inv-note').value });
+      QS.$('#inv-note').value = '';
+      await QS.copy(location.origin + '/login.html?invite=' + r.invite.code);
+      loaders.hosts();
+    } catch (ex) { QS.toast(ex.message, true); }
+  };
+  QS.$('[data-panel="hosts"]').addEventListener('click', async (e) => {
+    const c = e.target.closest('[data-inv-copy]');
+    if (c) QS.copy(location.origin + '/login.html?invite=' + c.dataset.invCopy);
+    const d = e.target.closest('[data-inv-del]');
+    if (d) { await QS.api('DELETE', '/api/invites/' + d.dataset.invDel); loaders.hosts(); }
+    const t = e.target.closest('[data-host-toggle]');
+    if (t) {
+      const off = t.dataset.off === '0';
+      if (off && !(await QS.confirm('Turn off this host?', 'They are logged out and cannot log in until you turn them back on. Their quizzes and reports stay.', 'Turn off', true))) return;
+      try { await QS.api('POST', `/api/hosts/${t.dataset.hostToggle}/access`, { disabled: off }); loaders.hosts(); } catch (ex) { QS.toast(ex.message, true); }
+    }
+  });
 
   QS.$('#challenge-list').addEventListener('click', async (e) => {
     const s = e.target.closest('[data-share]');

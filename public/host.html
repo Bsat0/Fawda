@@ -13,7 +13,11 @@
   .pinbar .pin { font-size: clamp(2.8rem, 7vw, 4.6rem); font-weight: 900; letter-spacing: .08em; line-height: 1; }
   .pinbar .divider { width: 2px; align-self: stretch; background: var(--line); }
   .players { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 26px; }
-  .pl { background: rgba(255,255,255,.14); border: 0; color: #fff; font: inherit; font-weight: 800; font-size: 1.15rem; padding: 10px 16px; border-radius: 14px; cursor: pointer; animation: pop .25s ease-out; }
+  .pinbar .qr { width: 150px; cursor: zoom-in; border-radius: 12px; overflow: hidden; display: block; }
+  .pinbar .qr svg { display: block; width: 100%; height: auto; }
+  .qr-big { width: min(80vh, 90vw); margin: 0 auto; border-radius: 18px; overflow: hidden; }
+  .qr-big svg { display: block; width: 100%; height: auto; }
+  .pl { display: inline-flex; align-items: center; gap: 8px; background: rgba(255,255,255,.14); border: 0; color: #fff; font: inherit; font-weight: 800; font-size: 1.15rem; padding: 10px 16px; border-radius: 14px; cursor: pointer; animation: pop .25s ease-out; }
   .pl:hover { background: var(--danger); }
   .pl:hover::after { content: " ✕"; }
   .pl.off { opacity: .5; }
@@ -48,6 +52,7 @@
 </div>
 <div class="screen" id="screen"><div class="stage"><p class="center">Connecting…</p></div></div>
 
+<script src="/js/qr.js"></script>
 <script src="/js/common.js"></script>
 <script>
 (function () {
@@ -129,12 +134,14 @@
   /* ---------- lobby ---------- */
   function lobby() {
     const host = location.host;
+    const joinUrl = `${location.origin}/play.html?pin=${v.pin}`;
     screen.innerHTML = `<div class="stage">
       <div class="pinbar">
         <div class="center"><div class="step">1. Go to</div><div class="url">${esc(host)}</div></div>
         <div class="divider"></div>
         <div class="center"><div class="step">2. Enter Game PIN</div><div class="pin">${v.pin.slice(0, 3)} ${v.pin.slice(3)}</div></div>
         <div class="divider"></div>
+        <div class="center"><div class="step">or scan</div><button class="qr" id="qr" style="border:0;padding:0;background:none" title="Show bigger" aria-label="Show the QR code bigger">${QS_QR.svg(joinUrl, { label: 'QR code to join the game' })}</button></div>
         <button class="btn secondary sm" id="copy-link">🔗 Copy join link</button>
       </div>
       <div class="row" style="justify-content:space-between;margin-top:6px">
@@ -148,7 +155,8 @@
       <div class="players" id="players"></div>
       <p class="center small" style="opacity:.7" id="lobby-hint">Waiting for players… Tap a name to remove that player.</p>
     </div>`;
-    QS.$('#copy-link').onclick = () => QS.copy(`${location.origin}/play.html?pin=${v.pin}`);
+    QS.$('#copy-link').onclick = () => QS.copy(joinUrl);
+    QS.$('#qr').onclick = () => QS.modal(`<h2 class="center">Scan to join · PIN ${v.pin}</h2><div class="qr-big">${QS_QR.svg(joinUrl)}</div><div class="row" style="justify-content:center"><button class="btn" data-x>Close</button></div>`, (m, close) => { m.style.width = 'min(92vw, 900px)'; m.querySelector('[data-x]').onclick = close; });
     QS.$('#lock').onclick = () => act('lock', { locked: !v.locked });
     QS.$('#show-dev').onchange = (e) => act('settings', { showOnDevices: e.target.checked });
     QS.$('#start').onclick = () => { QS.sfx.go(); act('start'); };
@@ -163,7 +171,7 @@
     if (list.length > lastCount) QS.sfx.join();
     lastCount = list.length;
     QS.$('#pcount').textContent = list.length;
-    QS.$('#players').innerHTML = list.map((p) => `<button class="pl ${p.connected ? '' : 'off'}" data-pid="${p.id}" data-name="${esc(p.name)}" title="Remove ${esc(p.name)}">${esc(p.avatar)} ${esc(p.name)}</button>`).join('');
+    QS.$('#players').innerHTML = list.map((p) => `<button class="pl ${p.connected ? '' : 'off'}" data-pid="${p.id}" data-name="${esc(p.name)}" title="Remove ${esc(p.name)}">${QS.badge(p.avatar, p.color, 36)} ${esc(p.name)}</button>`).join('');
     QS.$('#start').disabled = !list.length;
     QS.$('#lock').textContent = v.locked ? '🔒 Locked' : '🔓 Open';
   }
@@ -229,7 +237,8 @@
     screen.innerHTML = `<div class="stage">
       <h1 class="center">Scoreboard</h1>
       <div class="center-col">${(v.leaderboard || []).map((p, i) => `
-        <div class="leader" style="animation-delay:${i * 60}ms"><span class="rk">${p.rank}</span><span>${esc(p.avatar)}</span><span class="nm">${esc(p.name)}</span>
+        <div class="leader" style="animation-delay:${i * 60}ms"><span class="rk">${p.rank}</span>${QS.badge(p.avatar, p.color, 38)}<span class="nm">${esc(p.name)}</span>
+        ${p.gained ? `<span class="gain">+${QS.num(p.gained)}</span>` : '<span class="small" style="color:var(--muted)">+0</span>'}
         ${p.streak >= 2 ? `<span class="pill warn">🔥 ${p.streak}</span>` : ''}
         ${p.moved > 0 ? `<span class="up">▲${p.moved}</span>` : p.moved < 0 ? `<span class="down">▼${-p.moved}</span>` : ''}
         <span>${QS.num(p.score)}</span></div>`).join('')}</div>
@@ -242,11 +251,13 @@
   function ended() {
     const lb = v.leaderboard || [];
     const p = (n) => lb[n - 1];
-    const place = (n) => p(n) ? `<div class="place p${n}"><div class="av">${esc(p(n).avatar)}</div><div class="who">${esc(p(n).name)}</div><div style="font-weight:800;margin-bottom:6px">${QS.num(p(n).score)}</div><div class="block">${n}</div></div>` : '';
+    const place = (n) => p(n) ? `<div class="place p${n}"><div class="av">${QS.badge(p(n).avatar, p(n).color, 70)}</div><div class="who">${esc(p(n).name)}</div><div style="font-weight:800;margin-bottom:6px">${QS.num(p(n).score)}</div><div class="block">${n}</div></div>` : '';
     screen.innerHTML = `<div class="stage">
       <h1 class="center">🏆 ${esc(v.title)}</h1>
       <div class="podium">${place(2)}${place(1)}${place(3)}</div>
       <p class="center" style="font-weight:800">${v.stats.players} players · ${v.stats.accuracy}% correct answers</p>
+      ${lb.length > 3 ? `<h2 class="center" style="margin:10px 0 0">Full ranking</h2><div class="center-col">${lb.map((x, i) => `
+        <div class="leader ${i === lb.length - 1 ? 'last' : ''}" style="animation-delay:${1500 + i * 80}ms"><span class="rk">${x.rank <= 3 ? ['🥇', '🥈', '🥉'][x.rank - 1] : x.rank}</span>${QS.badge(x.avatar, x.color, 34)}<span class="nm">${esc(x.name)}</span><span class="small" style="color:var(--muted)">${x.correct} correct</span><span>${QS.num(x.score)}</span></div>`).join('')}</div>` : ''}
       <div class="row" style="justify-content:center">
         ${v.reportId ? `<a class="btn lg" href="/report.html?id=${v.reportId}">📊 Full report</a>` : ''}
         <a class="btn lg on-dark" href="/dashboard.html">Back to dashboard</a>

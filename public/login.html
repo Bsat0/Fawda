@@ -17,10 +17,8 @@
 <main class="wrap">
   <div class="auth">
     <div class="card">
-      <div class="switch" role="tablist">
-        <button type="button" id="t-login" class="on" role="tab">Log in</button>
-        <button type="button" id="t-register" role="tab">Create account</button>
-      </div>
+      <h2 class="center" id="heading">Host login</h2>
+      <p class="center muted small" id="subhead"></p>
       <form id="form" novalidate>
         <div id="err" class="error-box hidden" role="alert"></div>
         <div id="reg-only" class="hidden">
@@ -41,7 +39,7 @@
         <button class="btn block lg" id="submit" style="margin-top:18px">Log in</button>
       </form>
     </div>
-    <p class="center muted small" style="margin-top:16px">Just joining a game? You don't need an account — <a href="/play.html">enter the PIN here</a>.</p>
+    <p class="center muted small" style="margin-top:16px">Just playing? You don't need an account — <a href="/">enter the game PIN here</a>.</p>
   </div>
 </main>
 <script src="/js/common.js"></script>
@@ -53,14 +51,20 @@
   const { user } = await QS.me();
   if (user) { location.href = safeNext; return; }
 
-  let mode = QS.param('mode') === 'register' ? 'register' : 'login';
+  const { setupNeeded } = await QS.me();
+  const invite = QS.param('invite') || '';
+  let inviteOk = false;
+  if (invite) { try { inviteOk = (await QS.api('GET', '/api/invites/' + encodeURIComponent(invite) + '/check')).valid; } catch (e) { /* */ } }
+  let mode = setupNeeded || inviteOk ? 'register' : 'login';
   let avatar = QS.AVATARS[Math.floor(Math.random() * 12)];
   QS.avatarPicker(QS.$('#avatars'), avatar, (a) => { avatar = a; });
 
   function setMode(m) {
     mode = m;
-    QS.$('#t-login').classList.toggle('on', m === 'login');
-    QS.$('#t-register').classList.toggle('on', m === 'register');
+    QS.$('#heading').textContent = m === 'login' ? 'Host login' : setupNeeded ? 'Set up your owner account' : 'Create your host account';
+    QS.$('#subhead').textContent = m === 'login'
+      ? (invite && !inviteOk ? 'That invite link was already used or turned off. Ask the owner for a new one.' : 'Only hosts log in here. Hosts get an invite link from the owner.')
+      : setupNeeded ? 'You are the first one here, so you become the owner. You can invite other hosts later.' : 'You were invited to host games on QuizSpark.';
     QS.$('#reg-only').classList.toggle('hidden', m !== 'register');
     QS.$('#reg-avatar').classList.toggle('hidden', m !== 'register');
     QS.$('#pw-hint').classList.toggle('hidden', m !== 'register');
@@ -69,8 +73,6 @@
     QS.$('#err').classList.add('hidden');
     document.title = (m === 'register' ? 'Create account' : 'Log in') + ' — QuizSpark';
   }
-  QS.$('#t-login').onclick = () => setMode('login');
-  QS.$('#t-register').onclick = () => setMode('register');
   setMode(mode);
 
   QS.$('#form').addEventListener('submit', async (e) => {
@@ -78,7 +80,7 @@
     const err = QS.$('#err');
     const body = { username: QS.$('#username').value.trim(), password: QS.$('#password').value };
     if (!body.username || !body.password) { err.textContent = 'Fill in your username and password.'; err.classList.remove('hidden'); return; }
-    if (mode === 'register') { body.displayName = QS.$('#displayName').value.trim(); body.avatar = avatar; }
+    if (mode === 'register') { body.displayName = QS.$('#displayName').value.trim(); body.avatar = avatar; body.invite = invite; }
     QS.$('#submit').disabled = true;
     try {
       await QS.api('POST', mode === 'register' ? '/api/auth/register' : '/api/auth/login', body);

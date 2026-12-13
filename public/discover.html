@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Discover quizzes — QuizSpark</title>
+<title>Quiz library — QuizSpark</title>
 <link rel="icon" href="/favicon.svg">
 <link rel="stylesheet" href="/css/app.css">
 <style>
@@ -15,7 +15,7 @@
 <body>
 <main class="wrap page">
   <div class="page-head">
-    <div><h1>Discover quizzes</h1><p class="muted" style="margin:0">Host any quiz live, play it solo, or copy it to make it your own.</p></div>
+    <div><h1>Quiz library</h1><p class="muted" style="margin:0">Starter quizzes and quizzes other hosts shared. Host one live, try it solo, or copy it to edit.</p></div>
   </div>
   <input class="input" id="search" placeholder="Search quizzes — e.g. knots, capitals, planets" aria-label="Search quizzes" style="max-width:520px">
   <div class="cats" id="cats"></div>
@@ -24,7 +24,8 @@
 <script src="/js/common.js"></script>
 <script>
 (async function () {
-  const user = await QS.nav('discover');
+  const user = await QS.nav('library');
+  try { await QS.requireUser(); } catch (e) { return; }
   const { categories } = await QS.me();
   let cat = '';
   QS.$('#cats').innerHTML = ['All'].concat(categories).map((c) => `<button data-c="${c === 'All' ? '' : QS.esc(c)}" class="${c === 'All' ? 'on' : ''}">${QS.esc(c)}</button>`).join('');
