@@ -6,7 +6,8 @@
   QS.AVATARS = ['🦊', '🐼', '🐯', '🦁', '🐸', '🐵', '🐨', '🐙', '🦄', '🐝', '🦉', '🐢', '🐬', '🦖', '🐧', '🐱', '🐶', '🐰', '🦅', '🐳', '🌵', '🚀', '⚽', '🎸'];
   QS.EMOJIS = ['🎯', '⚜️', '🌍', '🔬', '📚', '🧮', '🕌', '⛺', '🧭', '🏕️', '🌲', '🔥', '🎨', '🎵', '⚽', '💡', '🧠', '🚀', '🏛️', '🐾', '🍎', '✏️', '🗺️', '⭐'];
   QS.COLORS = ['#ff6b35', '#13a89e', '#6d4cff', '#e83f6f', '#2f80ed', '#1f7a4d', '#7a3cc9', '#14213d', '#c27c0e', '#1c6fb8'];
-  QS.SHAPES = ['★', '●', '◆', '♥', '▲', '■'];
+  QS.SHAPES = ['▲', '◆', '●', '■', '⬢', '✚'];
+  QS.initials = (name) => String(name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase() || '?';
 
   QS.esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   QS.$ = (sel, root) => (root || document).querySelector(sel);
@@ -85,7 +86,7 @@
   };
   QS.num = (n) => Number(n || 0).toLocaleString();
 
-  QS.logoHtml = '<a class="logo" href="/"><span class="mark">✦</span><span>Quiz<b>Spark</b></span></a>';
+  QS.logoHtml = '<a class="logo" href="/"><span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 L14.6 9.4 L22.5 12 L14.6 14.6 L12 22.5 L9.4 14.6 L1.5 12 L9.4 9.4Z" fill="#142033"/></svg></span><span>QuizSpark</span></a>';
 
   /** Top navigation. Only the host has an account; players never log in. */
   QS.nav = async function (active) {
@@ -98,7 +99,7 @@
       <div class="spacer"></div>
       ${user
         ? `<a class="btn sm" href="/editor.html">＋<span class="btn-label"> New quiz</span></a>
-           <a class="user-chip" href="/dashboard.html#profile" title="Your profile"><span class="av">${QS.esc(user.avatar)}</span><span class="btn-label">${QS.esc(user.displayName)}</span></a>`
+           <a class="user-chip" href="/dashboard.html#profile" title="Your profile"><span class="av">${QS.esc(QS.initials(user.displayName))}</span><span class="btn-label">${QS.esc(user.displayName)}</span></a>`
         : `<a class="btn teal sm" href="/">🎮 Join a game</a>`}
     </div>`;
     document.body.prepend(el);
@@ -201,7 +202,7 @@
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const box = document.createElement('div');
     box.className = 'confetti';
-    const colors = ['#ff6b35', '#13a89e', '#6d4cff', '#e83f6f', '#ffcf3f', '#2f80ed'];
+    const colors = ['#f2a516', '#2f63c9', '#23905a', '#d14343', '#ffffff', '#b7c0cc'];
     for (let i = 0; i < 120; i++) {
       const p = document.createElement('i');
       p.style.left = Math.random() * 100 + 'vw';
@@ -228,26 +229,50 @@
     };
   };
 
-  /** Round character badge (emoji on a coloured circle). */
-  QS.badge = (avatar, color, size) => `<span class="char" style="--cc:${QS.esc(color || '#6d4cff')};--cs:${size || 44}px" aria-hidden="true">${QS.esc(avatar || '🙂')}</span>`;
+  /** Head-and-shoulders character in a circle. */
+  QS.badge = (avatar, color, size) => `<span class="char" style="--cs:${size || 44}px" aria-hidden="true">${window.QSChar.svg(avatar)}</span>`;
+  /** Full-body character. */
+  QS.figure = (avatar, size) => `<span class="char-full" style="--cs:${size || 120}px" aria-hidden="true">${window.QSChar.svg(avatar, { crop: 'full' })}</span>`;
+  /** The saved character on this device, or a new random one. */
+  QS.myCharacter = function () {
+    const a = localStorage.getItem('qs_avatar');
+    return window.QSChar.decode(a) ? a : window.QSChar.random();
+  };
+  QS.charColor = (code) => { const o = window.QSChar.decode(code); return o ? window.QSChar.PARTS[7].colors[o.outfitColor] : '#2f5d8a'; };
 
-  /** Character + colour picker with a live preview. state = {avatar, color}. */
+  /** Character creator. state = {avatar}. Calls onChange(state) after each change. */
   QS.characterPicker = function (container, state, onChange) {
+    const C = window.QSChar;
+    if (!C.decode(state.avatar)) state.avatar = C.random();
+    let tab = 'outfit';
+    const BUST = ['hair', 'eyes', 'mouth', 'hat'];
     const paint = () => {
-      container.innerHTML = `<div class="char-pick">
-        <div class="char-preview">${QS.badge(state.avatar, state.color, 96)}</div>
-        <div class="avatar-pick" data-chars>${QS.AVATARS.map((a) => `<button type="button" class="${a === state.avatar ? 'on' : ''}" aria-label="Character ${a}">${a}</button>`).join('')}</div>
-        <div class="color-pick" data-colors>${QS.CHAR_COLORS.map((c) => `<button type="button" style="background:${c}" data-c="${c}" class="${c === state.color ? 'on' : ''}" aria-label="Colour ${c}"></button>`).join('')}</div>
+      const o = C.decode(state.avatar);
+      const part = C.PARTS.find((p) => p.key === tab);
+      const opts = part.colors
+        ? part.colors.map((c, i) => `<button type="button" data-v="${i}" class="${o[tab] === i ? 'on' : ''}" style="background:${c}" aria-label="${part.label} ${i + 1}"></button>`).join('')
+        : part.names.map((n, i) => {
+          const code = C.encode(Object.assign({}, o, { [tab]: i }));
+          return `<button type="button" data-v="${i}" class="${o[tab] === i ? 'on' : ''}" aria-label="${QS.esc(n)}">${C.svg(code, { crop: BUST.includes(tab) ? 'bust' : 'full' })}<span class="lbl">${QS.esc(n)}</span></button>`;
+        }).join('');
+      container.innerHTML = `<div class="cc">
+        <div class="cc-stage">${QS.figure(state.avatar, 150)}<button type="button" class="btn secondary sm" data-rand>Shuffle</button></div>
+        <div><div class="cc-tabs" role="tablist">${C.PARTS.map((p) => `<button type="button" role="tab" aria-selected="${p.key === tab}" data-tab="${p.key}" class="${p.key === tab ? 'on' : ''}">${p.label}</button>`).join('')}</div>
+        <div class="cc-opts ${part.colors ? 'swatches' : ''}">${opts}</div></div>
       </div>`;
+      const tabs = container.querySelector('.cc-tabs'), on = tabs.querySelector('.on');
+      tabs.scrollLeft = Math.max(0, on.offsetLeft - tabs.offsetLeft - 40);
     };
     paint();
     container.onclick = (e) => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.closest('[data-chars]')) state.avatar = b.textContent;
-      else if (b.dataset.c) state.color = b.dataset.c;
+      if (b.dataset.tab) { tab = b.dataset.tab; paint(); return; }
+      if (b.hasAttribute('data-rand')) state.avatar = C.random();
+      else if (b.dataset.v != null) { const o = C.decode(state.avatar); o[tab] = Number(b.dataset.v); state.avatar = C.encode(o); }
       else return;
+      state.color = QS.charColor(state.avatar);
       paint(); if (onChange) onChange(state);
-      QS.beep(700 + Math.random() * 300, 0.07, 'triangle', 0.08);
+      QS.beep(700 + Math.random() * 300, 0.06, 'triangle', 0.06);
     };
   };
 
