@@ -45,6 +45,7 @@
 
 <script src="/js/character.js"></script>
 <script src="/js/common.js"></script>
+<script src="/js/games.js"></script>
 <script>
 (function () {
   const esc = QS.esc;
@@ -147,12 +148,15 @@
     if (QS.$('#peek')) QS.$('#peek').onclick = () => QS.toast('You are ' + roleIs(m.myRole) + (m.alive ? '' : ' (out)'));
     const ti = QS.$('#top-info');
     ti.classList.toggle('hidden', v.phase === 'lobby');
-    ti.textContent = v.game === 'mafia' ? (m ? `Day ${m.day}` : 'Mafia') : (NAMES[v.game] || '');
+    ti.innerHTML = QS_GAMES.emblem(v.game, 18) + esc(v.game === 'mafia' ? (m ? `Mafia · Day ${m.day}` : 'Mafia') : (NAMES[v.game] || ''));
   }
 
   function render() {
     // redraw only when something that matters on this phone changed
     const cur = v.cur ? Object.assign({}, v.cur, { drawing: 0, right: 0, guesses: 0 }) : null;
+    if (v.game !== themed) { themed = v.game; QS_GAMES.apply(v.game); }
+    if (v.phase !== lastPhase && lastPhase === 'lobby') intro();
+    lastPhase = v.phase;
     const sig = JSON.stringify([v.phase, v.step, v.myAct, v.players.map((p) => [p.id, p.alive, p.score]), v.mafia && v.mafia.partnerPicks, v.game, v.me, cur]);
     bar();
     if (sig === lastSig) return;
@@ -160,12 +164,22 @@
     (PH[v.phase] || (() => {}))();
   }
   const PH = {};
+  let themed = null, lastPhase = null;
+  function intro() {
+    const G = QS_GAMES, g = G.G[v.game], el = document.createElement('div');
+    el.className = 'pg-intro';
+    el.style.background = G.background(v.game, '18vh');
+    el.innerHTML = `<div>${G.emblem(v.game, 160)}${G.wordmark(v.game)}<p class="tl">${esc(g.tagline)}</p></div>`;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 3200);
+  }
 
   PH.lobby = function () {
     screen.innerHTML = `<div class="centered"><div>
-      ${QS.figure(v.me.avatar, 150, { bg: false })}
-      <h1 style="margin:14px 0 4px">You're in, ${esc(v.me.name)}</h1>
-      <p style="opacity:.85;margin:0">Next game: <b>${NAMES[v.game] || ''}</b><br>${v.players.length} player${v.players.length === 1 ? '' : 's'} so far. The host starts the game.</p>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin-bottom:18px">${QS_GAMES.emblem(v.game, 64)}${QS_GAMES.wordmark(v.game)}<p style="margin:0;font-weight:700;opacity:.9">${esc(QS_GAMES.G[v.game].tagline)}</p></div>
+      ${QS.figure(v.me.avatar, 150, { bg: false, mode: 'wave' })}
+      <h2 style="margin:10px 0 4px">You're in, ${esc(v.me.name)}</h2>
+      <p style="opacity:.85;margin:0">${v.players.length} player${v.players.length === 1 ? '' : 's'} so far. The host starts the game.</p>
     </div></div>`;
   };
 

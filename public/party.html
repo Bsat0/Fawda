@@ -47,6 +47,7 @@
 <script src="/js/qr.js"></script>
 <script src="/js/character.js"></script>
 <script src="/js/common.js"></script>
+<script src="/js/games.js"></script>
 <script>
 (async function () {
   const esc = QS.esc;
@@ -56,19 +57,7 @@
   QS.$('#mute').onclick = () => { QS.setMuted(!QS.muted); paintMute(); };
   paintMute();
 
-  const GAMES = {
-    odd: { name: 'Odd one out', min: 3, text: 'Everyone gets the same secret word, except one player who does not know it. Take turns asking each other about it without saying it, then vote: who is the odd one out?' },
-    faker: { name: 'Faker', min: 3, text: 'Everyone gets the same task, like "point at the funniest person", except the faker, who has no idea and has to copy the others. Do it all at once, then vote: who was faking?' },
-    mafia: { name: 'Mafia', min: 4, text: 'Secret Mafia hide among the village, with a detective and a doctor. At night the Mafia choose someone to take. By day everyone talks and votes someone out. The big screen is the narrator.' },
-    likely: { name: 'Most likely to', min: 3, text: 'Who is most likely to get lost on a hike? Everyone votes for a player on their phone. Vote with the crowd to score a point.' },
-    wyr: { name: 'Would you rather', min: 2, text: 'Two choices, one tap. See how the group splits, and score when you side with the majority.' },
-    truths: { name: 'Two truths and a lie', min: 3, text: 'Everyone writes two true things and one lie about themselves. Then the group guesses each player\'s lie. Fool them to score.' },
-    bluff: { name: 'Fake answer', min: 3, text: 'A strange but true fact with a blank. Everyone writes a fake answer to fool the others, then tries to pick the real one.' },
-    number: { name: 'Closest number', min: 2, text: 'A question with a number for an answer. Everyone types a guess, and the three closest score.' },
-    charades: { name: 'Charades', min: 3, text: 'One player acts out the word on their phone, without talking. Everyone shouts guesses, and the actor taps who got it.' },
-    draw: { name: 'Draw it', min: 3, text: 'One player draws on their phone and the drawing appears live on the big screen. Everyone else types guesses. Faster guesses score more.' },
-  };
-  const GROUPS = [['Secret roles', ['odd', 'faker', 'mafia']], ['Get to know each other', ['likely', 'wyr', 'truths']], ['Quick thinking', ['bluff', 'number']], ['Act it out', ['charades', 'draw']]];
+  const GAMES = QS_GAMES.G, GROUPS = QS_GAMES.GROUPS, GX = QS_GAMES;
   const range = (g) => `${GAMES[g].min} to 16 players`;
   const ROLE = { mafia: 'Mafia', detective: 'Detective', doctor: 'Doctor', villager: 'Villager' };
   const roleIs = (r) => (r === 'mafia' ? 'Mafia' : r === 'villager' ? 'a Villager' : 'the ' + ROLE[r]);
@@ -83,10 +72,11 @@
     if (!user) { screen.innerHTML = `<div class="stage"><div class="grow center"><h1>Log in to open a party room</h1><p><a class="btn spark" href="/login.html?next=/party.html">Log in</a></p></div></div>`; return; }
     let pick = GAMES[QS.param('game')] ? QS.param('game') : 'odd';
     const paint = () => {
+      GX.apply(pick);
       screen.innerHTML = `<div class="stage"><div class="setup">
         <h1 class="pg-title" style="margin:10px 0 6px">Party games</h1>
         <p class="pg-sub" style="margin-bottom:8px">Ten games for a group in one room. The big screen runs the game, and everyone plays on their own phone. You can switch games any time from the lobby.</p>
-        <div class="pg-hub">${GROUPS.map(([title, list]) => `<h2>${title}</h2><div class="pg-games">${list.map((k) => `<button class="card pg-game ${k === pick ? 'on' : ''}" data-g="${k}" type="button"><h3>${GAMES[k].name}</h3><p class="small muted" style="margin:0 0 8px">${range(k)}</p><p style="margin:0">${GAMES[k].text}</p></button>`).join('')}</div>`).join('')}</div>
+        <div class="pg-hub">${GROUPS.map(([title, list]) => `<h2>${title}</h2><div class="pg-boxes">${list.map((k) => `<button class="pg-box ${k === pick ? 'on' : ''}" data-g="${k}" type="button" aria-pressed="${k === pick}" style="${GX.varStyle(k)};background:${GX.background(k, '45%')}">${k === pick ? '<span class="on-tag">Picked</span>' : ''}${GX.emblem(k, 58)}${GX.wordmark(k)}<p class="tl">${esc(GAMES[k].tagline)}</p><p class="ds">${esc(GAMES[k].text)}</p><span class="pl">${range(k)}</span></button>`).join('')}</div>`).join('')}</div>
         <div class="row openbar" style="justify-content:center"><a class="btn lg on-dark" href="/dashboard.html">Back to dashboard</a><button class="btn lg spark" id="open">Open a room for ${GAMES[pick].name}</button></div>
       </div></div>`;
       QS.$$('[data-g]').forEach((b) => { b.onclick = () => { const y = window.scrollY; pick = b.dataset.g; paint(); window.scrollTo(0, y); }; });
@@ -148,9 +138,12 @@
 
   function render() {
     QS.$('#top-info').classList.remove('hidden');
-    QS.$('#top-info').textContent = `${GAMES[v.game].name} · PIN ${v.pin}`;
+    QS.$('#top-info').innerHTML = `${GX.emblem(v.game, 20)}${esc(GAMES[v.game].name)} · PIN ${v.pin}`;
     document.body.classList.toggle('pg-night', v.phase === 'maf-night');
     const fresh = v.step !== lastStep;
+    if (v.game !== themed) { themed = v.game; GX.apply(v.game); }
+    if (fresh && lastPhase === 'lobby' && v.phase !== 'lobby') intro();
+    lastPhase = v.phase;
     if (fresh) { lastStep = v.step; timers.forEach(clearTimeout); timers = []; clearInterval(clockT); }
     const fn = PH[v.phase];
     if (fn) fn(fresh);
@@ -158,6 +151,17 @@
   }
 
   const PH = {};
+  let themed = null, lastPhase = null;
+  /** The game's title card: one big moment when a game starts. */
+  function intro() {
+    const g = GAMES[v.game], el = document.createElement('div');
+    el.className = 'pg-intro';
+    el.style.background = GX.background(v.game);
+    el.innerHTML = `<div>${GX.emblem(v.game, 220)}${GX.wordmark(v.game)}<p class="tl">${esc(g.tagline)}</p></div>`;
+    document.body.appendChild(el);
+    QS.sfx.sting(1);
+    setTimeout(() => el.remove(), 3200);
+  }
 
   /* ---------- lobby ---------- */
   let lastCount = 0;
@@ -184,7 +188,8 @@
           ${['odd', 'faker', 'mafia'].includes(v.game) ? `<label>Talk time <select class="input" id="talk">${[60, 120, 180, 240, 300].map((s) => `<option value="${s}" ${s === v.settings.talkSecs ? 'selected' : ''}>${s / 60} min</option>`).join('')}</select></label>` : ''}
         </div>
       </div>
-      <p class="rules">${g.text}</p>
+      <div class="pg-banner">${GX.emblem(v.game, 96)}<div>${GX.wordmark(v.game)}<p class="tl">${esc(g.tagline)}</p></div></div>
+      <p class="rules">${esc(g.text)}</p>
       <div class="pg-people" id="people">${v.players.map((p) => `<button class="lobby-p" data-pid="${p.id}" data-name="${esc(p.name)}" title="Remove ${esc(p.name)}">${person(p, { extra: hadScores ? `<span class="score-chip">${QS.num(p.score)} pts</span>` : '' })}</button>`).join('') || '<p class="center" style="opacity:.7">Waiting for players to join…</p>'}</div>
       <div class="bar">
         <div class="chip">${n} player${n === 1 ? '' : 's'} · ${range(v.game)}</div>
