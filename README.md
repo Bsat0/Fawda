@@ -1,6 +1,21 @@
 # QuizSpark
 
-Live quiz games for scouts, classrooms and friends. The host shows a PIN on a big screen and players join on their phones. No app and no sign-up needed for players.
+Live quiz games for scouts, classrooms and friends. The host shows a PIN and a QR code on a big screen, and players join on their phones. Players need no app and no account: they pick a nickname and a character, then play.
+
+## Who can do what
+
+- **Players**: join with the PIN, the QR code or a challenge link. No account.
+- **Owner**: the first account made on the site. The owner invites other hosts from Dashboard → Hosts and can turn hosts off.
+- **Hosts**: sign up only through an invite link. They make, host and share their own quizzes.
+
+## Put it online with Vercel
+
+1. Import this GitHub repo into Vercel. Choose framework preset **Other**; leave the build settings empty.
+2. In the Vercel project, open **Storage** → **Create Database** → **Neon** (free plan), and connect it to the project. This adds `DATABASE_URL`.
+3. Redeploy. Open `/api/health` on your site: it should say `"storage": "neon"`.
+4. Open the site, click **Host login**, and create the first account. That account is the owner.
+
+No packages to install. The database table is created on its own.
 
 ## Run it on this Mac
 
@@ -8,31 +23,18 @@ Live quiz games for scouts, classrooms and friends. The host shows a PIN on a bi
 node ~/QuizSpark/server.js
 ```
 
-Then open http://localhost:4210. Players on the same Wi-Fi can join with your Mac's local address, e.g. `http://192.168.1.20:4210`.
+Then open http://localhost:4210. On your own computer, data is saved in `data/kv.json`. If `DATABASE_URL` is set, the Neon database is used instead.
 
-No packages to install. Everything (accounts, quizzes, reports) is saved in `data/db.json`.
+## How it works
 
-## What's inside
+- `public/`: the pages, served as static files.
+- `api/index.js`: the Vercel function for every `/api/...` call.
+- `lib/app.js`: all the game logic, shared by Vercel and the local server.
+- `lib/store.js`: storage, either Neon Postgres over HTTPS or a local JSON file.
+- `server.js`: the local server.
 
-| Page | What it does |
-|---|---|
-| `/` | Home page with the big "Join a game" box |
-| `/play.html` | Player screen: PIN → nickname + avatar → answer on your phone |
-| `/host.html` | Big-screen host view: lobby, questions, timer, answer chart, scoreboard, podium |
-| `/editor.html` | Quiz editor: 4 question types, paste a whole quiz from text, autosave |
-| `/dashboard.html` | Creator + player dashboard: quizzes, challenges, reports, my results, profile |
-| `/discover.html` | Public quizzes and starter quizzes; host, play solo, or copy |
-| `/challenge.html` | Self-paced challenge (shareable code + leaderboard) and solo practice |
-| `/report.html` | Results per player and per question, spreadsheet download |
+Phones and the big screen ask for the game state about once a second. Timed steps (get ready → question → answers) are worked out from the clock, so nothing has to keep running between requests.
 
 **Question types:** multiple choice (2–6 answers, one or more correct), true/false, typed answer (forgives small spelling mistakes), poll.
 
 **Scoring:** up to 1000 points per question (faster correct answers score more), double-points questions, and an answer-streak bonus of +100 per streak step (up to +500).
-
-## Putting it online
-
-Live games need a server that keeps running (not plain static hosting). Any Node host works, for example Render, Railway, Fly.io or a small VPS:
-
-- Start command: `node server.js`
-- Set the `PORT` environment variable if the host requires it.
-- Set `DATA_DIR` to a persistent disk folder so accounts and quizzes survive restarts.
