@@ -249,10 +249,67 @@
     QS.$('#next').focus();
   }
 
+  /* ---------- final results: 3rd, then 2nd, then the winner ---------- */
+  const ord = (n) => n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : (n % 10 < 4 ? n % 10 : 0)] || 'th');
+  let revealing = false, revealTimers = [], revealBox = null;
+
   function ended() {
+    if (revealing) return;
+    const lb = v.leaderboard || [];
+    const plan = QS.revealPlan(Math.min(3, lb.length));
+    const since = v.endedAt ? Date.now() + offset - v.endedAt : Infinity;
+    if (!lb.length || sessionStorage.getItem('qs_rev_' + pin) || since > plan.end) return summary();
+    runReveal(plan, Math.max(0, since));
+  }
+
+  function runReveal(plan, from) {
+    revealing = true;
+    const lb = v.leaderboard;
+    revealBox = document.createElement('div');
+    revealBox.className = 'reveal';
+    revealBox.innerHTML = '<div class="rv-body"></div><button class="btn on-dark sm rv-skip" type="button">Skip to results</button>';
+    document.body.appendChild(revealBox);
+    const body = revealBox.querySelector('.rv-body');
+    revealBox.querySelector('.rv-skip').onclick = finishReveal;
+    const tease = (t) => `<div class="rv-step"><div class="rv-tease">${t}<span class="rv-dots"></span></div></div>`;
+    const show = (step, late) => {
+      revealBox.classList.toggle('dark', step.kind === 'drum');
+      if (step.kind === 'tease') { body.innerHTML = tease('The results are in'); if (!late) QS.sfx.drum(2300); return; }
+      if (step.kind === 'drum') { body.innerHTML = tease('And the winner is'); if (!late) QS.sfx.drum(3100); return; }
+      const n = step.place, p = lb[n - 1];
+      const size = Math.round(Math.min(n === 1 ? 300 : 240, innerHeight * (n === 1 ? 0.44 : 0.38)));
+      body.innerHTML = `${n === 1 ? '<div class="rv-rays"></div>' : '<div class="rv-light"></div>'}
+        <div class="rv-step">
+          <div class="rv-fig">${n === 1 ? '<div class="rv-glow"></div>' : ''}${QS.figure(p.avatar, size, { bg: false, mode: n === 1 ? 'cheer' : 'wave' })}</div>
+          <div class="rv-place m${n}">${n === 1 ? 'Winner' : ord(n) + ' place'}</div>
+          <div class="rv-name">${esc(p.name)}</div>
+          <div class="rv-score"><b>0</b> points</div>
+        </div>`;
+      QS.countUp(body.querySelector('.rv-score b'), 0, p.score, n === 1 ? 1800 : 1200);
+      if (n === 1) {
+        QS.sfx.fanfare(); QS.confetti(220);
+        revealTimers.push(setTimeout(() => QS.confetti(160), 1900), setTimeout(() => QS.confetti(160), 3800));
+      } else QS.sfx.sting(n);
+    };
+    // jump in at the right moment if this screen opened late, then follow the timeline
+    let current = null;
+    plan.steps.forEach((st) => { if (st.at <= from) current = st; else revealTimers.push(setTimeout(() => show(st), st.at - from)); });
+    if (current) show(current, from - current.at > 400);
+    revealTimers.push(setTimeout(finishReveal, plan.end - from));
+  }
+
+  function finishReveal() {
+    revealTimers.forEach(clearTimeout); revealTimers = [];
+    sessionStorage.setItem('qs_rev_' + pin, '1');
+    if (revealBox) { const b = revealBox; revealBox = null; b.classList.add('reveal-gone'); setTimeout(() => b.remove(), 500); }
+    revealing = false;
+    summary(true);
+  }
+
+  function summary(fresh) {
     const lb = v.leaderboard || [];
     const p = (n) => lb[n - 1];
-    const place = (n) => p(n) ? `<div class="place p${n}"><div class="av">${QS.figure(p(n).avatar, n === 1 ? 130 : 110)}</div><div class="who">${esc(p(n).name)}</div><div style="font-weight:800;margin-bottom:6px">${QS.num(p(n).score)}</div><div class="block">${n}</div></div>` : '';
+    const place = (n) => p(n) ? `<div class="place p${n}"><div class="av">${QS.figure(p(n).avatar, n === 1 ? 140 : 115, { bg: false, mode: n === 1 ? 'cheer' : 'wave' })}</div><div class="who">${esc(p(n).name)}</div><div style="font-weight:800;margin-bottom:6px">${QS.num(p(n).score)}</div><div class="block">${n}</div></div>` : '';
     screen.innerHTML = `<div class="stage">
       <h1 class="center">${esc(v.title)}</h1>
       <div class="podium">${place(2)}${place(1)}${place(3)}</div>
@@ -260,11 +317,14 @@
       ${lb.length > 3 ? `<h2 class="center" style="margin:10px 0 0">Full ranking</h2><div class="center-col">${lb.map((x, i) => `
         <div class="leader ${i === lb.length - 1 ? 'last' : ''}" style="animation-delay:${1500 + i * 80}ms"><span class="rk">${x.rank}</span>${QS.badge(x.avatar, x.color, 34)}<span class="nm">${esc(x.name)}</span><span class="small" style="opacity:.6">${x.correct} correct</span><span>${QS.num(x.score)}</span></div>`).join('')}</div>` : ''}
       <div class="row" style="justify-content:center">
+        ${lb.length ? '<button class="btn lg on-dark" id="replay" type="button">Replay the reveal</button>' : ''}
         ${v.reportId ? `<a class="btn lg" href="/report.html?id=${v.reportId}">Full report</a>` : ''}
         <a class="btn lg on-dark" href="/dashboard.html">Back to dashboard</a>
       </div>
     </div>`;
-    if (lb.length) { setTimeout(() => { QS.sfx.win(); QS.confetti(); }, 1300); }
+    const rp = QS.$('#replay');
+    if (rp) rp.onclick = () => runReveal(QS.revealPlan(Math.min(3, lb.length)), 0);
+    if (fresh && lb.length) setTimeout(() => QS.confetti(), 600);
   }
 })();
 </script>

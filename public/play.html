@@ -266,20 +266,65 @@
     screen.innerHTML = `<p class="standing" style="margin-top:4px">${standingText()}</p>${board(true)}<p style="opacity:.7;text-align:center;margin:8px 0 0">Next question coming up…</p>`;
   }
 
+  /* ---------- final results: the phone follows the big screen, 3rd, 2nd, then the winner ---------- */
+  let revTimers = [], revBox = null;
   function ended() {
-    const total = v.standings.length;
+    sessionStorage.removeItem('qs_play_' + pin);
+    es.stop();
+    const pod = v.podium || [];
+    const plan = QS.revealPlan(pod.length);
+    const since = v.endedAt ? Date.now() + offset - v.endedAt : Infinity;
+    if (!pod.length || since > plan.end) return finalScreen(false);
+    revBox = document.createElement('div');
+    revBox.className = 'reveal';
+    revBox.innerHTML = '<div class="rv-body"></div><button class="btn on-dark sm rv-skip" type="button">Skip</button>';
+    document.body.appendChild(revBox);
+    const body = revBox.querySelector('.rv-body');
+    revBox.querySelector('.rv-skip').onclick = finishReveal;
+    const tease = (t, sub) => `<div class="rv-step"><div class="rv-tease">${t}<span class="rv-dots"></span></div><p style="opacity:.75;margin:10px 0 0">${sub}</p></div>`;
+    const show = (step) => {
+      revBox.classList.toggle('dark', step.kind === 'drum');
+      if (step.kind === 'tease') { body.innerHTML = tease('The results are in', 'Watch the big screen'); return; }
+      if (step.kind === 'drum') { body.innerHTML = tease('And the winner is', ''); if (navigator.vibrate) try { navigator.vibrate([40, 80, 40, 80, 40]); } catch (e) {} return; }
+      const n = step.place, p = pod[n - 1], mine = p.id === v.me.id;
+      const size = Math.round(Math.min(mine ? 220 : 170, innerHeight * (mine ? 0.4 : 0.3)));
+      body.innerHTML = `${n === 1 ? '<div class="rv-rays"></div>' : '<div class="rv-light"></div>'}
+        <div class="rv-step">
+          <div class="rv-fig">${n === 1 ? '<div class="rv-glow"></div>' : ''}${QS.figure(p.avatar, size, { bg: false, mode: n === 1 ? 'cheer' : 'wave' })}</div>
+          <div class="rv-place m${n}">${n === 1 ? 'Winner' : ord(n) + ' place'}</div>
+          <div class="rv-name">${mine ? (n === 1 ? 'You won!' : 'You came ' + ord(n) + '!') : esc(p.name)}</div>
+          <div class="rv-score">${QS.num(p.score)} points</div>
+        </div>`;
+      if (mine) {
+        if (n === 1) { QS.sfx.fanfare(); QS.confetti(160); revTimers.push(setTimeout(() => QS.confetti(120), 2000)); }
+        else { QS.sfx.sting(n); QS.confetti(90); }
+        if (navigator.vibrate) try { navigator.vibrate(n === 1 ? [120, 60, 120, 60, 300] : [100, 60, 160]); } catch (e) {}
+      }
+    };
+    let current = null;
+    plan.steps.forEach((st) => { if (st.at <= since) current = st; else revTimers.push(setTimeout(() => show(st), st.at - since)); });
+    if (current) show(current);
+    revTimers.push(setTimeout(finishReveal, plan.end - since));
+  }
+
+  function finishReveal() {
+    revTimers.forEach(clearTimeout); revTimers = [];
+    if (revBox) { const b = revBox; revBox = null; b.classList.add('reveal-gone'); setTimeout(() => b.remove(), 500); }
+    finalScreen(true);
+  }
+
+  function finalScreen(fresh) {
+    const total = v.standings.length, r = v.me.rank;
     const rows = v.standings.map((p) => `<div class="leader ${p.id === v.me.id ? 'me' : ''}"><span class="rk">${p.rank}</span>${QS.badge(p.avatar, p.color, 32)}<span class="nm">${esc(p.name)}${p.id === v.me.id ? ' (you)' : ''}</span><span>${QS.num(p.score)}</span></div>`).join('');
     screen.innerHTML = `<div class="centered"><div style="width:100%">
-      ${QS.figure(v.me.avatar, 130)}
-      <h1 style="margin:14px 0 4px">You finished ${ord(v.me.rank)} of ${total}</h1>
+      ${QS.figure(v.me.avatar, 130, { bg: false, mode: r === 1 ? 'cheer' : r <= 3 ? 'wave' : '' })}
+      <h1 style="margin:14px 0 4px">${r === 1 ? 'You won!' : `You finished ${ord(r)} of ${total}`}</h1>
       <p style="font-size:1.1rem;font-weight:700;opacity:.9">${QS.num(v.me.score)} points · ${v.myCorrect} of ${v.gradable} correct</p>
       <div class="board-title" style="max-width:460px;margin:18px auto 8px"><h3>Final ranking</h3></div>
       <div class="stack board" style="max-width:460px;margin:0 auto 18px;max-height:44vh;overflow:auto;padding:2px;text-align:left">${rows}</div>
       <a class="btn spark" href="/play.html">Play another game</a>
     </div></div>`;
-    if (v.me.rank <= 3) { QS.sfx.win(); QS.confetti(); }
-    sessionStorage.removeItem('qs_play_' + pin);
-    es.stop();
+    if (!fresh && r <= 3) { QS.sfx.win(); QS.confetti(); }
   }
 
   if (!pin) askPin();
