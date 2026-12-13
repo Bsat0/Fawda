@@ -359,3 +359,29 @@ body.game .card, body.game .modal { color: var(--ink); }
 .pg-seg button { font: inherit; font-weight: 700; color: #fff; background: none; border: 0; padding: 8px 16px; border-radius: 999px; cursor: pointer; }
 .pg-seg button.on { background: #fff; color: var(--ink); }
 .pg-dead { transform: rotate(-8deg); }
+.pg-board { background: #fff; border-radius: 14px; aspect-ratio: 4 / 3; width: 100%; display: block; box-shadow: 0 16px 40px rgba(0,0,0,.35); touch-action: none; }
+.pg-hint { font-size: clamp(1.4rem, 3.4vw, 2.4rem); font-weight: 800; letter-spacing: .3em; text-align: center; font-variant-numeric: tabular-nums; }
+.pg-cards { display: grid; gap: 12px; max-width: 860px; width: 100%; margin: 0 auto; }
+.pg-card { background: rgba(255,255,255,.07); border: 2px solid rgba(255,255,255,.12); border-radius: 14px; padding: 14px 18px; font-size: clamp(1.05rem, 2.2vw, 1.45rem); font-weight: 700; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pg-card .lt { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: rgba(255,255,255,.12); font-weight: 800; flex: none; }
+.pg-card .tx { flex: 1; min-width: 200px; }
+.pg-card .who { display: flex; gap: 3px; flex-wrap: wrap; align-items: center; }
+.pg-card.truth { border-color: #5fd39a; background: rgba(35, 144, 90, .25); }
+.pg-card.lie { border-color: #ff8a8a; background: rgba(209, 67, 67, .25); }
+.pg-card .tag { font-size: .8rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,.15); }
+.pg-vs { display: grid; grid-template-columns: 1fr auto 1fr; gap: 18px; align-items: stretch; max-width: 1100px; width: 100%; margin: 0 auto; }
+.pg-side { border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 12px; justify-content: center; align-items: center; text-align: center; font-size: clamp(1.3rem, 3vw, 2.2rem); font-weight: 800; min-height: 180px; }
+.pg-side.a { background: #b8432f; } .pg-side.b { background: #2f63c9; }
+.pg-side .pct { font-size: clamp(2rem, 5vw, 3.4rem); }
+.pg-side.win { box-shadow: 0 0 0 4px var(--spark); }
+.pg-or { align-self: center; font-weight: 800; font-size: 1.4rem; opacity: .8; }
+.pg-hub h2 { margin: 26px 0 10px; font-size: 1.1rem; opacity: .85; }
+.pg-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pg-chips button { font: inherit; font-weight: 700; font-size: .9rem; color: #fff; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); padding: 7px 13px; border-radius: 999px; cursor: pointer; }
+.pg-chips button.on { background: #fff; color: var(--ink); border-color: #fff; }
+.pg-feed { display: flex; flex-direction: column; gap: 6px; }
+.pg-feed div { background: rgba(255,255,255,.07); border-radius: 10px; padding: 6px 10px; display: flex; gap: 8px; align-items: center; font-weight: 600; }
+.pg-draw { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 20px; align-items: start; max-width: 1200px; width: 100%; margin: 0 auto; }
+@media (max-width: 900px) { .pg-draw { grid-template-columns: 1fr; } .pg-vs { grid-template-columns: 1fr; } .pg-or { justify-self: center; } }
+.pg-count { font-size: clamp(5rem, 16vw, 11rem); font-weight: 800; text-align: center; line-height: 1; animation: rv-in .5s both; }
+.pg-draw .pg-board { height: min(60vh, 46vw); width: auto; max-width: 100%; margin: 0 auto; }
