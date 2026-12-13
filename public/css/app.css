@@ -223,3 +223,16 @@ body.game .card { color: var(--ink); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* ---------- characters ---------- */
+.char { display: inline-grid; place-items: center; width: var(--cs, 44px); height: var(--cs, 44px); border-radius: 50%; background: var(--cc, #6d4cff); font-size: calc(var(--cs, 44px) * .58); line-height: 1; box-shadow: inset 0 -4px 0 rgba(0,0,0,.18), 0 0 0 3px rgba(255,255,255,.9); flex: none; }
+.char-pick { display: grid; gap: 12px; }
+.char-preview { display: grid; place-items: center; padding: 4px 0 6px; }
+.char-preview .char { animation: bob 1.6s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-6px) rotate(-4deg); } }
+.color-pick { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.color-pick button { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--line); cursor: pointer; }
+.color-pick button.on { box-shadow: 0 0 0 3px var(--ink); transform: scale(1.12); }
+.gain { color: var(--ok); font-weight: 900; font-size: .95rem; }
+.leader.me { outline: 4px solid var(--spark); }
+.leader.last { opacity: .85; }
