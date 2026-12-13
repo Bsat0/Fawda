@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1828">
+<title>Party game — QuizSpark</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/css/app.css">
+<style>
+  .pbox { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 16px 16px 20px; max-width: 620px; width: 100%; margin: 0 auto; }
+  .centered { flex: 1; display: grid; place-items: center; text-align: center; }
+  .join { background: #fff; color: var(--ink); border-radius: 16px; padding: 24px; width: min(420px, 100%); box-shadow: 0 24px 60px rgba(0,0,0,.35); text-align: left; }
+  .join.wide { width: min(620px, 100%); }
+  .join .pin { font-size: 1.9rem; font-weight: 800; text-align: center; letter-spacing: .18em; }
+  .join .section { font-weight: 700; font-size: .9rem; margin: 18px 0 8px; }
+  .me-bar { display: flex; align-items: center; gap: 10px; background: rgba(0,0,0,.3); border-top: 1px solid rgba(255,255,255,.08); padding: 10px 16px; font-weight: 700; position: sticky; bottom: 0; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .me-bar .score { margin-left: auto; background: #fff; color: var(--ink); padding: 4px 12px; border-radius: 999px; font-weight: 800; }
+  .secret { border-radius: 18px; padding: 26px 20px; text-align: center; background: #fff; color: var(--ink); box-shadow: 0 20px 50px rgba(0,0,0,.35); cursor: pointer; user-select: none; }
+  .secret.hidden-card { background: repeating-linear-gradient(45deg, #1e2d47 0 14px, #223452 14px 28px); color: #fff; }
+  .secret .lbl { font-weight: 700; opacity: .7; margin: 0; }
+  .secret .big { font-size: clamp(2.2rem, 11vw, 3.4rem); font-weight: 800; letter-spacing: -.02em; line-height: 1.05; margin: 8px 0; }
+  .secret.mafia { background: #b3261e; color: #fff; }
+  .secret.odd { background: var(--spark); }
+  .picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+  .pick { font: inherit; color: #fff; background: rgba(255,255,255,.06); border: 2px solid rgba(255,255,255,.1); border-radius: 14px; padding: 8px 6px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; font-weight: 700; position: relative; }
+  .pick .nm { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .92rem; }
+  .pick.on { border-color: var(--spark); background: rgba(242,165,22,.18); }
+  .pick .by { position: absolute; top: 4px; left: 4px; display: flex; gap: 2px; }
+  .pick.word { padding: 18px 8px; font-size: 1.1rem; }
+  .pick.skip { justify-content: center; }
+  .pick:disabled { opacity: .45; cursor: default; }
+  .note { text-align: center; opacity: .85; margin: 0; }
+  .h { margin: 0; text-align: center; font-size: 1.6rem; }
+  .info { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 12px 14px; }
+  .info b.yes { color: #ff8a8a; } .info b.no { color: #5fd39a; }
+</style>
+</head>
+<body class="game">
+<div class="game-top"><span id="logo"></span><div class="spacer"></div><span class="chip hidden" id="top-info"></span></div>
+<div class="screen">
+  <div class="pbox" id="screen"></div>
+  <div class="me-bar hidden" id="me-bar"></div>
+</div>
+
+<script src="/js/character.js"></script>
+<script src="/js/common.js"></script>
+<script>
+(function () {
+  const esc = QS.esc;
+  QS.$('#logo').innerHTML = QS.logoHtml;
+  const screen = QS.$('#screen');
+  let pin = QS.param('pin');
+  let v = null, live = null, lastSig = '', shown = {}, sending = false;
+  const ROLE = { mafia: 'Mafia', detective: 'Detective', doctor: 'Doctor', villager: 'Villager' };
+  const roleIs = (r) => (r === 'mafia' ? 'Mafia' : r === 'villager' ? 'a Villager' : 'the ' + ROLE[r]);
+  const ROLE_TEXT = {
+    mafia: 'Each night, choose someone to take with your fellow Mafia. By day, blend in and don\'t get caught.',
+    detective: 'Each night, check one player. Only you will learn if they are Mafia. Use it wisely by day.',
+    doctor: 'Each night, choose one player to protect (you can pick yourself). If the Mafia pick them, they survive.',
+    villager: 'You have no night power. Listen closely by day and vote out the Mafia.',
+  };
+  const stored = () => { try { return JSON.parse(sessionStorage.getItem('qs_party_' + pin) || 'null'); } catch (e) { return null; } };
+  const ord = (n) => n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : (n % 10 < 4 ? n % 10 : 0)] || 'th');
+
+  /* ---------- joining ---------- */
+  function askPin(msg) {
+    screen.innerHTML = `<div class="centered"><form class="join" id="f" autocomplete="off">
+      <h2 class="center">Join a party game</h2>
+      ${msg ? `<div class="error-box">${esc(msg)}</div>` : ''}
+      <input class="input pin" id="pin" inputmode="numeric" maxlength="6" placeholder="PIN" aria-label="Game PIN" autofocus>
+      <button class="btn block lg" style="margin-top:14px">Enter</button>
+    </form></div>`;
+    QS.$('#f').onsubmit = async (e) => {
+      e.preventDefault();
+      const val = QS.$('#pin').value.replace(/\s/g, '');
+      if (!/^\d{6}$/.test(val)) return askPin('A PIN has 6 numbers.');
+      try { await QS.api('GET', '/api/party/' + val); pin = val; history.replaceState(null, '', '/party-play.html?pin=' + pin); askName(); }
+      catch (ex) { askPin(ex.message); }
+    };
+  }
+
+  function askName(msg) {
+    const me = { avatar: QS.myCharacter() };
+    me.color = QS.charColor(me.avatar);
+    screen.innerHTML = `<div class="centered"><form class="join wide" id="f" autocomplete="off">
+      <h2 style="margin:0 0 12px">Join PIN ${esc(pin)}</h2>
+      ${msg ? `<div class="error-box">${esc(msg)}</div>` : ''}
+      <input class="input" id="nm" maxlength="20" placeholder="Your nickname" aria-label="Your nickname" value="${esc(localStorage.getItem('qs_nick') || '')}">
+      <div class="section">Your character</div>
+      <div id="cc"></div>
+      <button class="btn block lg spark" style="margin-top:16px">Join</button>
+    </form></div>`;
+    QS.characterPicker(QS.$('#cc'), me);
+    QS.$('#f').onsubmit = async (e) => {
+      e.preventDefault();
+      const name = QS.$('#nm').value.trim();
+      if (!name) return askName('Type a nickname first.');
+      try {
+        const r = await QS.api('POST', `/api/party/${pin}/join`, { name, avatar: me.avatar, color: me.color });
+        localStorage.setItem('qs_nick', name); localStorage.setItem('qs_avatar', me.avatar);
+        sessionStorage.setItem('qs_party_' + pin, JSON.stringify(r));
+        connect();
+      } catch (ex) { askName(ex.message); }
+    };
+  }
+
+  function connect() {
+    const s = stored();
+    if (!s) return askName();
+    screen.innerHTML = '<div class="centered"><p>Connecting…</p></div>';
+    live = QS.live(`/api/party/${pin}/state?pid=${encodeURIComponent(s.playerId)}&key=${encodeURIComponent(s.key)}`, (d) => {
+      if (d.phase === 'kicked' || d.phase === 'closed') {
+        live.stop(); sessionStorage.removeItem('qs_party_' + pin);
+        QS.$('#me-bar').classList.add('hidden');
+        screen.innerHTML = `<div class="centered"><div><h2>${d.phase === 'kicked' ? 'You were removed from the room' : esc(d.message || 'The room has closed')}</h2><a class="btn spark" href="/party-play.html">Join another room</a></div></div>`;
+        return;
+      }
+      v = d; render();
+    }, { onError: (msg, status) => { if (status === 403) { live.stop(); sessionStorage.removeItem('qs_party_' + pin); askName('Please join again.'); } } });
+  }
+
+  async function tap(target) {
+    if (sending) return;
+    sending = true;
+    const s = stored();
+    try {
+      await QS.api('POST', `/api/party/${pin}/act`, { playerId: s.playerId, key: s.key, step: v.step, target });
+      QS.beep(660, 0.06, 'triangle', 0.08);
+      if (navigator.vibrate) try { navigator.vibrate(20); } catch (e) { /* */ }
+    } catch (e) { QS.toast(e.message, true); }
+    sending = false;
+    live.refresh();
+  }
+
+  /* ---------- screens ---------- */
+  const byId = (id) => v.players.find((p) => p.id === id);
+  function bar() {
+    const b = QS.$('#me-bar');
+    b.classList.remove('hidden');
+    const m = v.mafia;
+    b.innerHTML = `${QS.badge(v.me.avatar, v.me.color, 34)}<span>${esc(v.me.name)}</span>${m && m.myRole ? `<button class="btn on-dark sm" id="peek" type="button">My role</button>` : ''}<span class="score">${QS.num(v.me.score)}</span>`;
+    if (QS.$('#peek')) QS.$('#peek').onclick = () => QS.toast('You are ' + roleIs(m.myRole) + (m.alive ? '' : ' (out)'));
+    const ti = QS.$('#top-info');
+    ti.classList.toggle('hidden', v.phase === 'lobby');
+    ti.textContent = v.game === 'mafia' ? (m ? `Day ${m.day}` : 'Mafia') : `Round ${v.round}`;
+  }
+
+  function render() {
+    // redraw only when something that matters on this phone changed
+    const sig = JSON.stringify([v.phase, v.step, v.myAct, v.players.map((p) => [p.id, p.alive, p.score]), v.mafia && v.mafia.partnerPicks, v.game, v.me]);
+    bar();
+    if (sig === lastSig) return;
+    lastSig = sig;
+    (PH[v.phase] || (() => {}))();
+  }
+  const PH = {};
+
+  PH.lobby = function () {
+    screen.innerHTML = `<div class="centered"><div>
+      ${QS.figure(v.me.avatar, 150, { bg: false })}
+      <h1 style="margin:14px 0 4px">You're in, ${esc(v.me.name)}</h1>
+      <p style="opacity:.85;margin:0">Next game: <b>${v.game === 'mafia' ? 'Mafia' : 'Odd one out'}</b><br>${v.players.length} player${v.players.length === 1 ? '' : 's'} so far. The host starts the game.</p>
+    </div></div>`;
+  };
+
+  const look = (title, text, mode) => `<div class="centered"><div>${QS.figure(v.me.avatar, 130, { bg: false, mode })}<h2 style="margin:12px 0 4px">${title}</h2><p style="opacity:.85;margin:0">${text || 'Look at the big screen.'}</p></div></div>`;
+
+  /** A tap-to-show card, so nobody reads your secret over your shoulder. */
+  function secretCard(cls, inner) {
+    const open = !!shown[v.step];
+    screen.innerHTML = `<p class="note">${open ? 'Tap the card to hide it.' : 'Make sure nobody can see your screen.'}</p>
+      <div class="secret ${open ? cls : 'hidden-card'}" id="card" role="button" tabindex="0">${open ? inner : '<p class="big" style="font-size:1.8rem">Tap to see your secret</p>'}</div>
+      <div id="below"></div>`;
+    QS.$('#card').onclick = () => { shown[v.step] = !open; lastSig = ''; render(); };
+    return QS.$('#below');
+  }
+
+  function pickList(list, opts) {
+    opts = opts || {};
+    const mine = v.myAct && v.myAct.target;
+    return `<div class="picks">${list.map((p) => {
+      const by = (opts.by || {})[p.id] || [];
+      return `<button class="pick ${mine === p.id ? 'on' : ''}" data-t="${p.id}" type="button">${by.length ? `<span class="by">${by.map((x) => QS.badge(x.avatar, x.color, 18)).join('')}</span>` : ''}${QS.figure(p.avatar, 64, { bg: false })}<span class="nm">${esc(p.name)}${p.id === v.me.id ? ' (you)' : ''}</span></button>`;
+    }).join('')}${opts.skip ? `<button class="pick skip ${mine === 'skip' ? 'on' : ''}" data-t="skip" type="button">Skip vote</button>` : ''}</div>`;
+  }
+  function wirePicks() { QS.$$('[data-t]').forEach((b) => { b.onclick = () => tap(b.dataset.t); }); }
+
+  /* ---------- Odd one out ---------- */
+  PH['odd-word'] = function () {
+    const o = v.odd, first = byId(o.firstAsker);
+    const below = secretCard(o.isOdd ? 'odd' : '', o.isOdd
+      ? `<p class="lbl">Category: ${esc(o.category)}</p><p class="big">You're the odd one out</p><p style="margin:0">You don't know the word. Listen, blend in, and work out what it is.</p>`
+      : `<p class="lbl">Category: ${esc(o.category)}</p><p class="big">${esc(o.word)}</p><p style="margin:0">One player doesn't know this word. Find them, but don't make it too easy.</p>`);
+    below.innerHTML = `<div class="info">${first ? `<b>${esc(first.name)}${first.id === v.me.id ? ' (you)' : ''}</b> asks first. ` : ''}Ask someone a question about the word without saying it. Then they ask someone else.</div>`;
+  };
+
+  PH['odd-vote'] = function () {
+    const others = v.players.filter((p) => p.id !== v.me.id);
+    screen.innerHTML = `<h2 class="h">Who is the odd one out?</h2><p class="note">${v.myAct ? 'Vote saved. You can change it until everyone has voted.' : 'Tap a player.'}</p>${pickList(others)}`;
+    wirePicks();
+  };
+
+  PH['odd-reveal'] = function () {
+    const o = v.odd;
+    screen.innerHTML = look('The votes are in', o.isOdd ? 'Fingers crossed… watch the big screen.' : 'Watch the big screen.');
+  };
+
+  PH['odd-guess'] = function () {
+    const o = v.odd;
+    if (!o.isOdd) { screen.innerHTML = look('Caught!', `${esc(byId(o.oddId).name)} gets one guess at the word. Watch the big screen.`); return; }
+    screen.innerHTML = `<h2 class="h">You were caught!</h2><p class="note">One guess: what was the word? Get it right and you still win the round.</p>
+      <div class="picks">${o.options.map((w) => `<button class="pick word ${v.myAct && v.myAct.target === w ? 'on' : ''}" data-t="${esc(w)}" type="button">${esc(w)}</button>`).join('')}</div>`;
+    QS.$$('[data-t]').forEach((b) => { b.onclick = () => { if (!v.myAct) tap(b.dataset.t); }; });
+  };
+
+  PH['odd-end'] = function () {
+    const o = v.odd, got = (o.points || {})[v.me.id] || 0;
+    const won = o.isOdd ? (!o.caught || o.guessedRight) : (o.caught && !o.guessedRight);
+    screen.innerHTML = look(won ? 'You win the round!' : 'Not this time', `The word was <b>${esc(o.word)}</b>.<br>${got ? `+${got} point${got === 1 ? '' : 's'} this round.` : 'No points this round.'}`, won ? 'cheer' : '');
+    if (won) { QS.sfx.win(); QS.confetti(60); }
+  };
+
+  /* ---------- Mafia ---------- */
+  PH['maf-roles'] = function () {
+    const m = v.mafia, r = m.myRole;
+    const partners = (m.partners || []).map(byId).filter(Boolean);
+    const below = secretCard(r === 'mafia' ? 'mafia' : '', `<p class="lbl">Your role</p><p class="big">${r === 'mafia' ? 'Mafia' : ROLE[r]}</p><p style="margin:0">${ROLE_TEXT[r]}</p>${partners.length ? `<p style="margin:12px 0 0;font-weight:800">Your fellow Mafia: ${partners.map((p) => esc(p.name)).join(', ')}</p>` : ''}`);
+    below.innerHTML = v.myAct ? '<p class="note">Ready. Waiting for the others…</p>' : '<button class="btn block lg spark" id="ready">I\'m ready</button>';
+    if (QS.$('#ready')) QS.$('#ready').onclick = () => tap('ready');
+  };
+
+  PH['maf-night'] = function () {
+    const m = v.mafia, r = m.myRole;
+    if (!m.alive) { screen.innerHTML = look('You are out', 'Stay quiet and enjoy the show.'); return; }
+    const alive = v.players.filter((p) => p.alive);
+    let title, text, list, by = {};
+    if (r === 'mafia') {
+      title = 'Who will you take tonight?'; text = (m.partners || []).length ? 'Agree with your fellow Mafia. The most-picked player is taken.' : 'You are the only Mafia. Pick who to take.';
+      list = alive.filter((p) => p.id !== v.me.id && !(m.partners || []).includes(p.id));
+      for (const [pid, t] of Object.entries(m.partnerPicks || {})) if (t) (by[t] = by[t] || []).push(byId(pid));
+    } else if (r === 'doctor') { title = 'Who will you protect?'; text = 'If the Mafia pick them tonight, they survive. You can pick yourself.'; list = alive; }
+    else if (r === 'detective') { title = 'Who will you check?'; text = 'Only you will learn whether they are Mafia.'; list = alive.filter((p) => p.id !== v.me.id); }
+    else { title = 'Who do you suspect?'; text = 'Everyone taps at night so nobody can tell who has a power. Your pick does nothing.'; list = alive.filter((p) => p.id !== v.me.id); }
+    screen.innerHTML = `<h2 class="h">${title}</h2><p class="note">${v.myAct ? 'Saved. You can change it until the night ends.' : text}</p>${pickList(list, { by })}`;
+    wirePicks();
+  };
+
+  function checksHtml() {
+    const c = v.mafia.checks || [];
+    if (v.mafia.myRole !== 'detective' || !c.length) return '';
+    return `<div class="info"><b>Your checks</b><br>${c.map((x) => { const p = byId(x.target); return `Night ${x.day}: ${esc(p ? p.name : '?')} is ${x.isMafia ? '<b class="yes">Mafia</b>' : '<b class="no">not Mafia</b>'}`; }).join('<br>')}</div>`;
+  }
+
+  PH['maf-morning'] = function () {
+    const m = v.mafia, L = m.last || {};
+    if (L.killed === v.me.id) { screen.innerHTML = look('You were taken in the night', 'You are out. Stay quiet and keep your role secret.'); return; }
+    screen.innerHTML = look('Morning', 'Watch the big screen.') + checksHtml();
+  };
+
+  PH['maf-day'] = function () {
+    const m = v.mafia;
+    if (!m.alive) { screen.innerHTML = look('You are out', 'Listen, but no hints!'); return; }
+    screen.innerHTML = look(`Day ${m.day}`, 'Talk it over. Who is Mafia?') + checksHtml();
+  };
+
+  PH['maf-vote'] = function () {
+    const m = v.mafia;
+    if (!m.alive) { screen.innerHTML = look('You are out', 'Only players still in can vote.'); return; }
+    const list = v.players.filter((p) => p.alive && p.id !== v.me.id);
+    screen.innerHTML = `<h2 class="h">Who should leave the town?</h2><p class="note">${v.myAct ? 'Vote saved. You can change it until everyone has voted.' : 'Tap a player, or skip.'}</p>${pickList(list, { skip: true })}`;
+    wirePicks();
+  };
+
+  PH['maf-verdict'] = function () {
+    const V = v.mafia.vote || {};
+    if (V.out === v.me.id) { screen.innerHTML = look('You were voted out', 'Watch the big screen.'); return; }
+    screen.innerHTML = look('The votes are in', 'Watch the big screen.');
+  };
+
+  PH['maf-end'] = function () {
+    const m = v.mafia, mySide = m.myRole === 'mafia' ? 'mafia' : 'village', won = mySide === m.winner;
+    screen.innerHTML = look(won ? 'You win!' : 'You lose', `${m.winner === 'mafia' ? 'The Mafia took the town.' : 'The village found every Mafia member.'}<br>You were ${roleIs(m.myRole)}.`, won ? 'cheer' : '');
+    if (won) { QS.sfx.win(); QS.confetti(80); if (navigator.vibrate) try { navigator.vibrate([100, 60, 200]); } catch (e) { /* */ } }
+  };
+
+  if (!pin) askPin();
+  else if (stored()) connect();
+  else askName();
+})();
+</script>
+</body>
+</html>

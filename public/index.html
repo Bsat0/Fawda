@@ -56,7 +56,10 @@
     err.classList.add('hidden');
     if (/^\d{6}$/.test(v)) {
       try { await QS.api('GET', '/api/games/' + v); location.href = '/play.html?pin=' + v; }
-      catch (ex) { err.textContent = ex.message; err.classList.remove('hidden'); }
+      catch (ex) {
+        try { await QS.api('GET', '/api/party/' + v); location.href = '/party-play.html?pin=' + v; }
+        catch (ex2) { err.textContent = ex.message; err.classList.remove('hidden'); }
+      }
     } else if (/^[A-Z0-9]{6}$/.test(v)) {
       location.href = '/challenge.html?code=' + v;
     } else {

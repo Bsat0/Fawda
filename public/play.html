@@ -73,14 +73,19 @@
       if (/^[A-Z0-9]{6}$/.test(val) && !/^\d{6}$/.test(val)) { location.href = '/challenge.html?code=' + val; return; }
       if (!/^\d{6}$/.test(val)) return askPin('A game PIN has 6 numbers.');
       try { await QS.api('GET', '/api/games/' + val); pin = val; history.replaceState(null, '', '/play.html?pin=' + pin); askName(); }
-      catch (ex) { askPin(ex.message); }
+      catch (ex) {
+        try { await QS.api('GET', '/api/party/' + val); location.href = '/party-play.html?pin=' + val; }
+        catch (ex2) { askPin(ex.message); }
+      }
     };
   }
 
   /* ---------- step 2: nickname + character ---------- */
   async function askName(msg) {
     let info;
-    try { info = await QS.api('GET', '/api/games/' + pin); } catch (ex) { return askPin(ex.message); }
+    try { info = await QS.api('GET', '/api/games/' + pin); } catch (ex) {
+      try { await QS.api('GET', '/api/party/' + pin); location.href = '/party-play.html?pin=' + pin; return; } catch (ex2) { return askPin(ex.message); }
+    }
     const me = { avatar: QS.myCharacter() };
     me.color = QS.charColor(me.avatar);
     const lastName = localStorage.getItem('qs_nick') || '';

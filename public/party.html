@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0e1828">
+<title>Party games — QuizSpark</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/css/app.css">
+<style>
+  .stage { flex: 1; display: flex; flex-direction: column; gap: 20px; padding: 16px 24px 24px; max-width: 1300px; width: 100%; margin: 0 auto; }
+  .pinbar { background: #fff; color: var(--ink); border-radius: 16px; padding: 18px 26px; display: flex; align-items: center; gap: 26px; flex-wrap: wrap; justify-content: center; box-shadow: 0 16px 40px rgba(0,0,0,.3); }
+  .pinbar .step { font-weight: 800; font-size: 1.1rem; }
+  .pinbar .url { font-size: 1.5rem; font-weight: 800; }
+  .pinbar .pin { font-size: clamp(2.6rem, 7vw, 4.4rem); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: .08em; line-height: 1; }
+  .pinbar .divider { width: 2px; align-self: stretch; background: var(--line); }
+  .pinbar .qr { width: 140px; border-radius: 12px; overflow: hidden; display: block; border: 0; padding: 0; background: none; cursor: zoom-in; }
+  .pinbar .qr svg, .qr-big svg { display: block; width: 100%; height: auto; }
+  .qr-big { width: min(80vh, 90vw); margin: 0 auto; border-radius: 18px; overflow: hidden; }
+  .bar { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+  .grow { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 22px; }
+  .lobby-p { cursor: pointer; background: none; border: 0; color: #fff; font: inherit; }
+  .lobby-p:hover .nm { color: #ff8a8a; text-decoration: line-through; }
+  .score-chip { font-size: .8rem; opacity: .8; }
+  .rules { max-width: 820px; margin: 0 auto; opacity: .85; text-align: center; }
+  .setup { max-width: 900px; margin: 0 auto; width: 100%; }
+  .setup .card { color: var(--ink); }
+  select.input { min-width: 150px; }
+  .settings { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .settings label { font-weight: 700; font-size: .92rem; display: flex; gap: 8px; align-items: center; }
+  .settings select { padding: 8px 10px; min-height: 0; width: auto; }
+  .scores { max-width: 640px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
+</style>
+</head>
+<body class="game">
+<div class="game-top">
+  <span id="logo"></span>
+  <div class="spacer"></div>
+  <span class="chip hidden" id="top-info"></span>
+  <button class="btn on-dark sm" id="mute" aria-label="Sound on or off"></button>
+  <button class="btn on-dark sm hidden" id="close-btn">Close room</button>
+</div>
+<div class="screen" id="screen"><div class="stage"><p class="center">Loading…</p></div></div>
+
+<script src="/js/qr.js"></script>
+<script src="/js/character.js"></script>
+<script src="/js/common.js"></script>
+<script>
+(async function () {
+  const esc = QS.esc;
+  QS.$('#logo').innerHTML = QS.logoHtml;
+  const screen = QS.$('#screen');
+  const paintMute = () => { QS.$('#mute').textContent = QS.muted ? 'Sound off' : 'Sound on'; };
+  QS.$('#mute').onclick = () => { QS.setMuted(!QS.muted); paintMute(); };
+  paintMute();
+
+  const GAMES = {
+    odd: { name: 'Odd one out', players: '3 to 16 players', text: 'Everyone gets the same secret word, except one player who does not know it. Take turns asking each other about it without saying it, then vote: who is the odd one out?' },
+    mafia: { name: 'Mafia', players: '4 to 16 players', text: 'Secret Mafia hide among the village, with a detective and a doctor. At night the Mafia choose someone to take. By day everyone talks and votes someone out. The big screen is the narrator.' },
+  };
+  const ROLE = { mafia: 'Mafia', detective: 'Detective', doctor: 'Doctor', villager: 'Villager' };
+  const roleIs = (r) => (r === 'mafia' ? 'Mafia' : r === 'villager' ? 'a Villager' : 'the ' + ROLE[r]);
+
+  let pin = QS.param('pin');
+  let key = pin ? sessionStorage.getItem('qs_phost_' + pin) : null;
+  if (!pin || !key) return setup();
+
+  /* ---------- choosing a game and opening a room ---------- */
+  async function setup() {
+    const { user } = await QS.me();
+    if (!user) { screen.innerHTML = `<div class="stage"><div class="grow center"><h1>Log in to open a party room</h1><p><a class="btn spark" href="/login.html?next=/party.html">Log in</a></p></div></div>`; return; }
+    let pick = QS.param('game') === 'mafia' ? 'mafia' : 'odd';
+    const paint = () => {
+      screen.innerHTML = `<div class="stage"><div class="setup">
+        <h1 class="pg-title" style="margin:10px 0 6px">Party games</h1>
+        <p class="pg-sub" style="margin-bottom:24px">No questions, just secrets. The big screen runs the game, and everyone plays on their own phone.</p>
+        <div class="pg-games">${Object.entries(GAMES).map(([k, g]) => `<button class="card pg-game ${k === pick ? 'on' : ''}" data-g="${k}" type="button"><h3>${g.name}</h3><p class="small muted" style="margin:0 0 8px">${g.players}</p><p style="margin:0">${g.text}</p></button>`).join('')}</div>
+        <div class="row" style="justify-content:center;margin-top:24px"><a class="btn lg on-dark" href="/dashboard.html">Back to dashboard</a><button class="btn lg spark" id="open">Open a room for ${GAMES[pick].name}</button></div>
+      </div></div>`;
+      QS.$$('[data-g]').forEach((b) => { b.onclick = () => { pick = b.dataset.g; paint(); }; });
+      QS.$('#open').onclick = async () => {
+        try {
+          const r = await QS.api('POST', '/api/party', { game: pick });
+          sessionStorage.setItem('qs_phost_' + r.pin, r.hostKey);
+          location.href = '/party.html?pin=' + r.pin;
+        } catch (e) { QS.toast(e.message, true); }
+      };
+    };
+    paint();
+  }
+
+  /* ---------- live room ---------- */
+  let v = null, offset = 0, lastStep = -1, autoSent = -1, clockT = null, timers = [], cats = [];
+  try { cats = (await QS.api('GET', '/api/party-categories')).categories; } catch (e) { /* */ }
+  QS.$('#close-btn').classList.remove('hidden');
+  QS.$('#close-btn').onclick = async () => {
+    if (await QS.confirm('Close this room?', 'Everyone is sent home.', 'Close room', true)) { await act('close'); location.href = '/dashboard.html'; }
+  };
+  const now = () => Date.now() + offset;
+  async function act(action, extra) {
+    try { await QS.api('POST', `/api/party/${pin}/host`, Object.assign({ key, action, step: v && v.step }, extra || {})); }
+    catch (e) { QS.toast(e.message, true); }
+    live.refresh();
+  }
+  const next = () => act('next');
+
+  const live = QS.live(`/api/party/${pin}/state?role=host&key=${encodeURIComponent(key)}`, (d) => {
+    if (d.phase === 'closed') { live.stop(); screen.innerHTML = `<div class="stage"><div class="grow center"><h1>${esc(d.message || 'Room closed')}</h1><p><a class="btn" href="/dashboard.html">Back to dashboard</a></p></div></div>`; return; }
+    v = d; offset = v.serverNow - Date.now();
+    render();
+  }, { onError: (msg, status) => { if (status === 403) { live.stop(); screen.innerHTML = `<div class="stage"><div class="grow center"><h1>This room isn't open here</h1><p><a class="btn" href="/party.html">Open a new room</a></p></div></div>`; } } });
+
+  const byId = (id) => (v.players || []).find((p) => p.id === id);
+  const person = (p, opts) => {
+    opts = opts || {};
+    return `<div class="pg-p ${opts.out ? 'out' : ''} ${opts.hot ? 'hot' : ''}">${opts.tick ? '<span class="tick" aria-label="done">✓</span>' : ''}${QS.figure(p.avatar, opts.size || 92, { bg: false, mode: opts.mode })}${opts.noName ? '' : `<span class="nm">${esc(p.name)}</span>`}${opts.extra || ''}</div>`;
+  };
+  function clock(sel) {
+    clearInterval(clockT);
+    const el = QS.$(sel);
+    if (!el || !v.talkEnds) return;
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((v.talkEnds - now()) / 1000));
+      el.textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+      el.classList.toggle('low', left <= 10);
+      if (left <= 5 && left > 0) QS.sfx.tick();
+      if (left === 0 && autoSent !== v.step) { autoSent = v.step; clearInterval(clockT); QS.sfx.go(); next(); }
+    };
+    tick(); clockT = setInterval(tick, 1000);
+  }
+  /** Everyone has tapped: move on by itself after a short pause. */
+  function autoWhenDone() {
+    if (v.needCount && v.waitingFor === 0 && autoSent !== v.step) { autoSent = v.step; setTimeout(next, 1200); }
+  }
+  const later = (ms, fn) => timers.push(setTimeout(fn, ms));
+
+  function render() {
+    QS.$('#top-info').classList.remove('hidden');
+    QS.$('#top-info').textContent = `${GAMES[v.game].name} · PIN ${v.pin}`;
+    document.body.classList.toggle('pg-night', v.phase === 'maf-night');
+    const fresh = v.step !== lastStep;
+    if (fresh) { lastStep = v.step; timers.forEach(clearTimeout); timers = []; clearInterval(clockT); }
+    const fn = PH[v.phase];
+    if (fn) fn(fresh);
+    autoWhenDone();
+  }
+
+  const PH = {};
+
+  /* ---------- lobby ---------- */
+  let lastCount = 0;
+  PH.lobby = function () {
+    const joinUrl = `${location.origin}/party-play.html?pin=${v.pin}`;
+    const g = GAMES[v.game];
+    const min = v.game === 'mafia' ? 4 : 3;
+    const n = v.players.length;
+    if (n > lastCount) QS.sfx.join();
+    lastCount = n;
+    const hadScores = v.players.some((p) => p.score);
+    screen.innerHTML = `<div class="stage">
+      <div class="pinbar">
+        <div class="center"><div class="step">1. Go to</div><div class="url">${esc(location.host)}</div></div>
+        <div class="divider"></div>
+        <div class="center"><div class="step">2. Enter PIN</div><div class="pin">${v.pin.slice(0, 3)} ${v.pin.slice(3)}</div></div>
+        <div class="divider"></div>
+        <div class="center"><div class="step">or scan</div><button class="qr" id="qr" title="Show bigger" aria-label="Show the QR code bigger">${QS_QR.svg(joinUrl, { label: 'QR code to join' })}</button></div>
+      </div>
+      <div class="bar">
+        <div class="pg-seg" role="group" aria-label="Game">${Object.entries(GAMES).map(([k, x]) => `<button type="button" data-game="${k}" class="${k === v.game ? 'on' : ''}">${x.name}</button>`).join('')}</div>
+        <div class="settings">
+          ${v.game === 'odd' ? `<label>Words <select class="input" id="cat"><option value="">Mixed</option>${cats.map((c) => `<option ${c === v.settings.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>` : `<label><input type="checkbox" id="reveal" ${v.settings.revealRoles ? 'checked' : ''}> Show roles when players are out</label>`}
+          <label>Talk time <select class="input" id="talk">${[60, 120, 180, 240, 300].map((s) => `<option value="${s}" ${s === v.settings.talkSecs ? 'selected' : ''}>${s / 60} min</option>`).join('')}</select></label>
+        </div>
+      </div>
+      <p class="rules">${g.text}</p>
+      <div class="pg-people" id="people">${v.players.map((p) => `<button class="lobby-p" data-pid="${p.id}" data-name="${esc(p.name)}" title="Remove ${esc(p.name)}">${person(p, { extra: hadScores ? `<span class="score-chip">${QS.num(p.score)} pts</span>` : '' })}</button>`).join('') || '<p class="center" style="opacity:.7">Waiting for players to join…</p>'}</div>
+      <div class="bar">
+        <div class="chip">${n} player${n === 1 ? '' : 's'} · ${g.players}</div>
+        <div class="controls">
+          ${hadScores ? '<button class="btn on-dark sm" id="reset">Reset scores</button>' : ''}
+          <button class="btn on-dark sm" id="lock">${v.locked ? 'Locked' : 'Open to join'}</button>
+          <button class="btn lg spark" id="start" ${n < min ? 'disabled' : ''}>${n < min ? `Need ${min - n} more` : 'Start ' + g.name}</button>
+        </div>
+      </div>
+    </div>`;
+    QS.$('#qr').onclick = () => QS.modal(`<h2 class="center">Scan to join · PIN ${v.pin}</h2><div class="qr-big">${QS_QR.svg(joinUrl)}</div><div class="row" style="justify-content:center"><button class="btn" data-x>Close</button></div>`, (m, close) => { m.style.width = 'min(92vw, 900px)'; m.querySelector('[data-x]').onclick = close; });
+    QS.$$('[data-game]').forEach((b) => { b.onclick = () => act('game', { game: b.dataset.game }); });
+    if (QS.$('#cat')) QS.$('#cat').onchange = (e) => act('settings', { category: e.target.value });
+    if (QS.$('#reveal')) QS.$('#reveal').onchange = (e) => act('settings', { revealRoles: e.target.checked });
+    QS.$('#talk').onchange = (e) => act('settings', { talkSecs: Number(e.target.value) });
+    QS.$('#lock').onclick = () => act('lock', { locked: !v.locked });
+    if (QS.$('#reset')) QS.$('#reset').onclick = () => act('resetScores');
+    QS.$('#start').onclick = () => { QS.sfx.go(); act('start'); };
+    QS.$('#people').onclick = async (e) => {
+      const b = e.target.closest('[data-pid]'); if (!b) return;
+      if (await QS.confirm('Remove ' + b.dataset.name + '?', 'They will be taken out of the room.', 'Remove', true)) act('kick', { playerId: b.dataset.pid });
+    };
+  };
+
+  const scoreboard = (points) => `<div class="scores">${v.scores.map((p, i) => `<div class="leader"><span class="rk">${i + 1}</span>${QS.badge(p.avatar, p.color, 34)}<span class="nm">${esc(p.name)}</span>${points && points[p.id] ? `<span class="gain">+${points[p.id]}</span>` : ''}<span>${QS.num(p.score)}</span></div>`).join('')}</div>`;
+  const doneGrid = () => `<div class="pg-people">${v.players.filter((p) => p.done !== null).map((p) => person(p, { tick: p.done, size: 84 })).join('')}</div>`;
+
+  /* ---------- Odd one out ---------- */
+  PH['odd-word'] = function (fresh) {
+    if (!fresh) return;
+    const first = byId(v.odd.firstAsker);
+    screen.innerHTML = `<div class="stage"><div class="grow">
+      <div><p class="center chip" style="display:table;margin:0 auto 12px">Round ${v.round} · ${esc(v.odd.category)}</p>
+      <h1 class="pg-title">Check your phone and keep it secret</h1>
+      <p class="pg-sub">Everyone has the same word, except one player who doesn't know it. Ask each other questions about the word without saying it.</p></div>
+      ${first ? `<div class="center">${person(first, { size: 130, mode: 'wave', noName: true })}<p style="font-weight:800;font-size:1.3rem;margin:6px 0 0">${esc(first.name)} asks first</p><p style="opacity:.75;margin:2px 0 0">Ask anyone a question, then they ask someone else.</p></div>` : ''}
+      <div class="pg-clock" id="clock"></div>
+    </div>
+    <div class="controls"><button class="btn on-dark" id="more">+1 minute</button><button class="btn lg spark" id="go">Vote now</button></div></div>`;
+    clock('#clock');
+    QS.$('#more').onclick = () => act('talkMore');
+    QS.$('#go').onclick = next;
+  };
+
+  PH['odd-vote'] = function (fresh) {
+    screen.innerHTML = `<div class="stage"><div class="grow">
+      <h1 class="pg-title">Who is the odd one out?</h1>
+      <p class="pg-sub">Vote on your phone. ${v.needCount - v.waitingFor} of ${v.needCount} have voted.</p>
+      ${doneGrid()}
+    </div><div class="controls"><button class="btn lg on-dark" id="go">Show the votes now</button></div></div>`;
+    QS.$('#go').onclick = next;
+    if (fresh) QS.sfx.go();
+  };
+
+  function voteGrid(tally, opts) {
+    opts = opts || {};
+    return `<div class="pg-people">${v.players.filter((p) => !opts.only || opts.only(p)).map((p) => {
+      const voters = (tally[p.id] || []).map(byId).filter(Boolean);
+      return person(p, { size: 84, hot: p.id === opts.hot, out: opts.out && opts.out(p), extra: `<span class="votes">${voters.length}</span><span class="voters">${voters.map((x) => QS.badge(x.avatar, x.color, 22)).join('')}</span>` });
+    }).join('')}</div>`;
+  }
+
+  PH['odd-reveal'] = function (fresh) {
+    if (!fresh) return;
+    const o = v.odd, odd = byId(o.oddId), acc = o.accused && byId(o.accused);
+    const since = Math.max(0, now() - v.phaseAt);
+    screen.innerHTML = `<div class="stage"><div class="grow" id="rv">
+      <h1 class="pg-title">The votes are in</h1>
+      ${voteGrid(o.tally, { hot: o.accused })}
+      <p class="pg-sub" style="font-weight:800;font-size:1.4rem">${acc ? `Most votes: ${esc(acc.name)}` : 'A tie. Nobody has the most votes.'}</p>
+    </div><div class="controls hidden" id="ctl"><button class="btn lg spark" id="go">${o.caught ? 'Let them guess the word' : 'Show the word'}</button></div></div>`;
+    QS.$('#go').onclick = next;
+    const steps = [
+      [3500, () => { QS.$('#rv').innerHTML = `<div class="center"><div class="rv-tease" style="font-size:clamp(2rem,5vw,3.4rem);font-weight:800">The odd one out was<span class="rv-dots"></span></div></div>`; QS.sfx.drum(2600); }],
+      [6300, () => {
+        QS.$('#rv').innerHTML = `<div class="center rv-step" style="animation:rv-in .6s both">
+          ${person(odd, { size: 230, mode: o.caught ? '' : 'cheer', noName: true })}
+          <h1 class="pg-title" style="margin-top:8px">${esc(odd.name)}</h1>
+          <p class="pg-sub" style="font-size:1.5rem;font-weight:800">${o.caught ? 'Caught! But they still have one chance…' : 'Got away with it!'}</p></div>`;
+        if (o.caught) QS.sfx.good(); else { QS.sfx.bad(); }
+        QS.$('#ctl').classList.remove('hidden');
+      }],
+    ];
+    steps.forEach(([at, fn]) => { if (at <= since) fn(); else later(at - since, fn); });
+  };
+
+  PH['odd-guess'] = function (fresh) {
+    if (!fresh) return;
+    const odd = byId(v.odd.oddId);
+    screen.innerHTML = `<div class="stage"><div class="grow center">
+      ${person(odd, { size: 200, noName: true })}
+      <h1 class="pg-title">${esc(odd.name)}, what was the word?</h1>
+      <p class="pg-sub">They pick one word on their phone. Guess right and they steal the round.</p>
+    </div><div class="controls"><button class="btn on-dark" id="go">Skip the guess</button></div></div>`;
+    QS.$('#go').onclick = next;
+  };
+
+  PH['odd-end'] = function (fresh) {
+    if (!fresh) return;
+    const o = v.odd, odd = byId(o.oddId);
+    const oddWon = !o.caught || o.guessedRight;
+    const line = !o.caught ? `${esc(odd.name)} was never caught.` : o.guessedRight ? `${esc(odd.name)} guessed it right!` : o.guess ? `${esc(odd.name)} guessed "${esc(o.guess)}". Wrong!` : `${esc(odd.name)} didn't guess in time.`;
+    screen.innerHTML = `<div class="stage"><div class="grow">
+      <div class="center"><p style="opacity:.8;font-weight:700;margin:0">The word was</p><div class="pg-word">${esc(o.word)}</div></div>
+      <div class="center">${person(odd, { size: 150, mode: oddWon ? 'cheer' : '', noName: true })}<p style="font-size:1.3rem;font-weight:800;margin:6px 0 0">${line} ${oddWon ? 'The odd one out wins the round.' : 'Everyone else wins the round.'}</p></div>
+      ${scoreboard(o.points)}
+    </div><div class="controls"><button class="btn on-dark" id="lobby">Back to the lobby</button><button class="btn lg spark" id="go">Next round</button></div></div>`;
+    QS.$('#go').onclick = next;
+    QS.$('#lobby').onclick = () => act('lobby');
+    QS.sfx.win(); QS.confetti(90);
+  };
+
+  /* ---------- Mafia ---------- */
+  const alive = (p) => p.alive;
+  const roleTag = (id) => { const r = v.mafia.known && v.mafia.known[id]; return r ? `<span class="role ${r}">${ROLE[r]}</span>` : ''; };
+  const village = () => `<div class="pg-people">${v.players.map((p) => person(p, { size: 84, out: !p.alive, extra: roleTag(p.id) })).join('')}</div>`;
+  const counts = () => { const c = v.mafia.counts; return [['mafia', c.mafia], ['detective', c.detective], ['doctor', c.doctor], ['villager', c.villager]].filter(([, n]) => n).map(([r, n]) => `<span class="chip">${n} ${ROLE[r]}${n > 1 ? (r === 'mafia' ? '' : 's') : ''}</span>`).join(' '); };
+
+  PH['maf-roles'] = function (fresh) {
+    screen.innerHTML = `<div class="stage"><div class="grow">
+      <h1 class="pg-title">Look at your phone in secret</h1>
+      <p class="pg-sub">Each of you has a role. Keep it to yourself. Tap "I'm ready" when you've seen it.</p>
+      <div class="center" style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">${counts()}</div>
+      ${doneGrid()}
+    </div><div class="controls"><button class="btn lg spark" id="go">Start the night</button></div></div>`;
+    QS.$('#go').onclick = next;
+    if (fresh) QS.sfx.go();
+  };
+
+  PH['maf-night'] = function (fresh) {
+    screen.innerHTML = `<div class="stage"><div class="grow center">
+      <div class="pg-moon"></div>
+      <h1 class="pg-title">Night ${v.mafia.day}</h1>
+      <p class="pg-sub">The town sleeps. Everyone, quietly make your choice on your phone. No talking!</p>
+      <p style="font-size:1.4rem;font-weight:800">${v.needCount - v.waitingFor} of ${v.needCount} done</p>
+    </div><div class="controls"><button class="btn on-dark" id="go">End the night now</button></div></div>`;
+    QS.$('#go').onclick = next;
+    if (fresh) { QS.beep(196, 0.6, 'sine', 0.12); setTimeout(() => QS.beep(147, 0.9, 'sine', 0.12), 500); }
+  };
+
+  PH['maf-morning'] = function (fresh) {
+    if (!fresh) return;
+    const L = v.mafia.last || {}, k = L.killed && byId(L.killed);
+    const since = Math.max(0, now() - v.phaseAt);
+    screen.innerHTML = `<div class="stage"><div class="grow center" id="rv">
+      <div class="rv-tease" style="font-size:clamp(2rem,5vw,3.4rem);font-weight:800">Morning comes<span class="rv-dots"></span></div>
+    </div><div class="controls hidden" id="ctl"><button class="btn lg spark" id="go">Start the day</button></div></div>`;
+    QS.$('#go').onclick = next;
+    const show = () => {
+      QS.$('#rv').innerHTML = k
+        ? `<div class="rv-step">${person(k, { size: 210, out: true, noName: true })}<h1 class="pg-title">${esc(k.name)} was taken in the night</h1>${L.role ? `<p class="pg-sub" style="font-size:1.4rem;font-weight:800">They were ${roleIs(L.role)}.</p>` : ''}</div>`
+        : `<div class="rv-step"><h1 class="pg-title">${L.saved ? 'The Mafia struck, but the doctor saved them!' : 'A quiet night. Nobody was taken.'}</h1>${village()}</div>`;
+      if (k) QS.sfx.bad(); else QS.sfx.good();
+      QS.$('#ctl').classList.remove('hidden');
+    };
+    if (since < 400) QS.sfx.drum(2400);
+    if (since >= 2800) show(); else later(2800 - since, show);
+  };
+
+  PH['maf-day'] = function (fresh) {
+    if (!fresh) return;
+    screen.innerHTML = `<div class="stage"><div class="grow">
+      <h1 class="pg-title">Day ${v.mafia.day}: who is Mafia?</h1>
+      <p class="pg-sub">Talk it over. Accuse, defend, bluff. When time is up, everyone still in votes.</p>
+      ${village()}
+      <div class="pg-clock" id="clock"></div>
+    </div><div class="controls"><button class="btn on-dark" id="more">+1 minute</button><button class="btn lg spark" id="go">Vote now</button></div></div>`;
+    clock('#clock');
+    QS.$('#more').onclick = () => act('talkMore');
+    QS.$('#go').onclick = next;
+  };
+
+  PH['maf-vote'] = function (fresh) {
+    screen.innerHTML = `<div class="stage"><div class="grow">
+      <h1 class="pg-title">Vote on your phone</h1>
+      <p class="pg-sub">Who should leave the town? You can also skip. ${v.needCount - v.waitingFor} of ${v.needCount} have voted.</p>
+      ${doneGrid()}
+    </div><div class="controls"><button class="btn lg on-dark" id="go">Count the votes now</button></div></div>`;
+    QS.$('#go').onclick = next;
+    if (fresh) QS.sfx.go();
+  };
+
+  PH['maf-verdict'] = function (fresh) {
+    if (!fresh) return;
+    const V = v.mafia.vote || { tally: {} }, out = V.out && byId(V.out);
+    const skips = (V.tally.skip || []).map(byId).filter(Boolean);
+    const since = Math.max(0, now() - v.phaseAt);
+    screen.innerHTML = `<div class="stage"><div class="grow" id="rv">
+      <h1 class="pg-title">The votes</h1>
+      ${voteGrid(V.tally, { only: (p) => p.alive || p.id === V.out, hot: V.out })}
+      <p class="center" style="font-weight:700;opacity:.8">${skips.length} chose to skip</p>
+    </div><div class="controls hidden" id="ctl"><button class="btn lg spark" id="go">Continue</button></div></div>`;
+    QS.$('#go').onclick = next;
+    const show = () => {
+      QS.$('#rv').innerHTML = out
+        ? `<div class="center rv-step">${person(out, { size: 210, out: true, noName: true })}<h1 class="pg-title">${esc(out.name)} is out</h1>${V.role ? `<p class="pg-sub" style="font-size:1.5rem;font-weight:800">${V.role === 'mafia' ? 'They were Mafia!' : 'They were not Mafia. They were ' + roleIs(V.role) + '.'}</p>` : ''}</div>`
+        : `<div class="center rv-step"><h1 class="pg-title">Nobody is out today</h1><p class="pg-sub">No one had the most votes.</p></div>`;
+      if (out && V.role === 'mafia') QS.sfx.good(); else QS.sfx.bad();
+      QS.$('#ctl').classList.remove('hidden');
+    };
+    if (since < 400) later(3000, () => QS.sfx.drum(2400));
+    if (since >= 5600) show(); else later(5600 - since, show);
+  };
+
+  PH['maf-end'] = function (fresh) {
+    if (!fresh) return;
+    const w = v.mafia.winner;
+    const side = (p) => (v.mafia.known[p.id] === 'mafia' ? 'mafia' : 'village');
+    const winners = v.players.filter((p) => side(p) === w), losers = v.players.filter((p) => side(p) !== w);
+    screen.innerHTML = `<div class="stage"><div class="grow">
+      <h1 class="pg-title">${w === 'mafia' ? 'The Mafia win!' : 'The village wins!'}</h1>
+      <p class="pg-sub">${w === 'mafia' ? 'They took over the town.' : 'Every Mafia member was found.'}</p>
+      <div class="pg-people">${winners.map((p) => person(p, { size: 130, mode: 'cheer', extra: roleTag(p.id) })).join('')}</div>
+      <div class="pg-people">${losers.map((p) => person(p, { size: 74, out: true, extra: roleTag(p.id) })).join('')}</div>
+      ${scoreboard()}
+    </div><div class="controls"><button class="btn on-dark" id="lobby">Back to the lobby</button><button class="btn lg spark" id="go">Play again</button></div></div>`;
+    QS.$('#go').onclick = next;
+    QS.$('#lobby').onclick = () => act('lobby');
+    QS.sfx.fanfare(); QS.confetti(180);
+  };
+})();
+</script>
+</body>
+</html>
