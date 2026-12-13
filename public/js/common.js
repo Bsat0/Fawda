@@ -259,5 +259,33 @@
     requestAnimationFrame(step);
   };
 
+  /** Ask the server for the game state about once a second. Calls onData only when something changed. */
+  QS.live = function (url, onData, opts) {
+    opts = opts || {};
+    const every = opts.every || 1000;
+    let last = '', stopped = false, timer = null, busy = false, again = false;
+    async function tick() {
+      if (stopped) return;
+      clearTimeout(timer);
+      if (busy) { again = true; return; }
+      busy = true;
+      try {
+        const r = await fetch(url, { cache: 'no-store', credentials: 'same-origin' });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { if (opts.onError) opts.onError(d.error || 'Something went wrong.', r.status); }
+        else {
+          const sig = JSON.stringify(Object.assign({}, d, { serverNow: 0 }));
+          if (sig !== last) { last = sig; onData(d); }
+        }
+      } catch (e) { /* offline for a moment: try again */ }
+      busy = false;
+      if (stopped) return;
+      if (again) { again = false; return tick(); }
+      timer = setTimeout(tick, document.hidden ? every * 3 : every);
+    }
+    tick();
+    return { refresh: tick, stop() { stopped = true; clearTimeout(timer); } };
+  };
+
   window.QS = QS;
 })();
