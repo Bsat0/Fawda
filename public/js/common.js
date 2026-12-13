@@ -196,14 +196,30 @@
     bad: () => { QS.beep(300, 0.18, 'sawtooth', 0.08); setTimeout(() => QS.beep(220, 0.25, 'sawtooth', 0.08), 160); },
     go: () => { QS.beep(440, 0.1, 'triangle', 0.2); setTimeout(() => QS.beep(880, 0.2, 'triangle', 0.2), 120); },
     win: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => QS.beep(f, 0.25, 'triangle', 0.2), i * 140)),
+    /** A drumroll that speeds up over ms. */
+    drum: (ms) => { const t0 = Date.now(); const hit = () => { const k = (Date.now() - t0) / ms; if (k >= 1) return; QS.beep(110 + k * 50, 0.05, 'triangle', 0.08 + k * 0.1); setTimeout(hit, 120 - k * 85); }; hit(); },
+    /** A short sting when a place is shown: lower for 3rd, higher for 2nd. */
+    sting: (place) => { const b = place === 3 ? 392 : 466; [b, b * 1.25, b * 1.5].forEach((f, i) => setTimeout(() => QS.beep(f, 0.22, 'triangle', 0.18), i * 90)); },
+    fanfare: () => [523, 523, 523, 659, 784, 659, 784, 1047].forEach((f, i) => setTimeout(() => QS.beep(f, i === 7 ? 0.6 : 0.18, 'triangle', 0.22), [0, 120, 240, 420, 640, 860, 980, 1180][i])),
   };
 
-  QS.confetti = function () {
+  /** The final results reveal, the same on the big screen and the phones.
+      Times are in ms after the game ended. With fewer than 3 players the missing places are skipped. */
+  QS.revealPlan = function (count) {
+    const steps = [{ at: 0, kind: 'tease' }];
+    let t = 2600;
+    if (count >= 3) { steps.push({ at: t, kind: 'place', place: 3 }); t += 4200; }
+    if (count >= 2) { steps.push({ at: t, kind: 'place', place: 2 }); t += 4200; }
+    if (count >= 1) { steps.push({ at: t, kind: 'drum' }); t += 3200; steps.push({ at: t, kind: 'place', place: 1 }); t += 6500; }
+    return { steps, end: t };
+  };
+
+  QS.confetti = function (count) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const box = document.createElement('div');
     box.className = 'confetti';
     const colors = ['#f2a516', '#2f63c9', '#23905a', '#d14343', '#ffffff', '#b7c0cc'];
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < (count || 120); i++) {
       const p = document.createElement('i');
       p.style.left = Math.random() * 100 + 'vw';
       p.style.background = colors[i % colors.length];
@@ -232,7 +248,8 @@
   /** Head-and-shoulders character in a circle. */
   QS.badge = (avatar, color, size) => `<span class="char" style="--cs:${size || 44}px" aria-hidden="true">${window.QSChar.svg(avatar)}</span>`;
   /** Full-body character. */
-  QS.figure = (avatar, size) => `<span class="char-full" style="--cs:${size || 120}px" aria-hidden="true">${window.QSChar.svg(avatar, { crop: 'full' })}</span>`;
+  /** opts.mode: 'wave' or 'cheer'. opts.bg: false for a character standing on its own. */
+  QS.figure = (avatar, size, opts) => { opts = opts || {}; return `<span class="char-full ${opts.mode || ''}" style="--cs:${size || 120}px;--bd:-${(Math.random() * 4).toFixed(2)}s" aria-hidden="true">${window.QSChar.svg(avatar, { crop: 'full', bg: opts.bg })}</span>`; };
   /** The saved character on this device, or a new random one. */
   QS.myCharacter = function () {
     const a = localStorage.getItem('qs_avatar');

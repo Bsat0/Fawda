@@ -55,24 +55,31 @@
     const accent = ['#c8372d', '#e0a526', '#2f5d8a', '#f2f2f2', '#3d6b4f', '#7a2f8a'][(o.outfitColor + 3) % 6];
     const pants = o.outfit === 0 ? shade(cloth, -0.38) : o.outfit === 4 ? clothD : '#2c3444';
     const scarf = o.hat === 5, hatN = o.hat;
-    const parts = [];
-    const add = (s) => parts.push(s);
+    // layers are kept in groups so the page can move them (breathe, blink, wave, jump)
+    const B = { hb: [], back: [], legs: [], al: [], ar: [], body: [], head: [], eyes: [], mouth: [] };
+    let into = 'back';
+    const add = (s) => B[into].push(s);
 
     // back layers: long hair, ponytail, headscarf drape, backpack
     if (o.extra === 5) add(`<rect x="28" y="76" width="64" height="40" rx="10" fill="${shade('#5a6b4a', 0)}"/>`);
+    into = 'hb';
     if (scarf) add(`<path d="M32 56 Q28 16 60 16 Q92 16 88 56 L92 84 Q60 96 28 84Z" fill="${accent === '#f2f2f2' ? '#d9d4cc' : shade(accent, -0.1)}"/>`);
     else if (o.hair === 4) add(`<path d="M34 50 Q31 18 60 18 Q89 18 86 50 L89 88 Q74 94 60 91 Q46 94 31 88Z" fill="${hairD}"/>`);
     else if (o.hair === 6) add(`<path d="M80 34 Q102 42 94 78 Q90 64 80 52Z" fill="${hairD}"/>`);
 
     // legs + shoes
+    into = 'legs';
     add(`<rect x="39" y="114" width="20" height="34" rx="5" fill="${pants}"/><rect x="61" y="114" width="20" height="34" rx="5" fill="${pants}"/>`);
     add(`<path d="M36 152 Q36 144 44 144 L59 144 L59 153 L38 153Z" fill="${INK}"/><path d="M61 144 L76 144 Q84 144 84 152 L82 153 L61 153Z" fill="${INK}"/>`);
     // arms + hands
     const sleeve = o.outfit === 1 || o.outfit === 3 ? null : cloth;
-    add(`<rect x="21" y="76" width="13" height="40" rx="6.5" fill="${sleeve || skin}"/><rect x="86" y="76" width="13" height="40" rx="6.5" fill="${sleeve || skin}"/>`);
-    if (!sleeve) add(`<rect x="21" y="76" width="13" height="16" rx="6" fill="${cloth}"/><rect x="86" y="76" width="13" height="16" rx="6" fill="${cloth}"/>`);
-    add(`<circle cx="27.5" cy="117" r="5.5" fill="${skin}"/><circle cx="92.5" cy="117" r="5.5" fill="${skin}"/>`);
+    [['al', 21], ['ar', 86]].forEach(([k, x]) => {
+      B[k].push(`<rect x="${x}" y="76" width="13" height="40" rx="6.5" fill="${sleeve || skin}"/>`);
+      if (!sleeve) B[k].push(`<rect x="${x}" y="76" width="13" height="16" rx="6" fill="${cloth}"/>`);
+      B[k].push(`<circle cx="${x + 6.5}" cy="117" r="5.5" fill="${skin}"/>`);
+    });
     // neck + torso
+    into = 'body';
     add(`<rect x="53" y="62" width="14" height="14" rx="4" fill="${skinD}"/>`);
     add(`<path d="M33 120 L33 87 Q33 73 48 71 L72 71 Q87 73 87 87 L87 120Z" fill="${cloth}"/>`);
     add(`<path d="M33 112 L87 112 L87 120 L33 120Z" fill="${clothD}" opacity=".35"/>`);
@@ -85,7 +92,7 @@
         add(`<circle cx="60" cy="84" r="3.6" fill="none" stroke="#7a5a2e" stroke-width="2.2"/>`);
         add(`<rect x="38" y="90" width="13" height="11" rx="2" fill="${clothD}" opacity=".55"/><rect x="69" y="90" width="13" height="11" rx="2" fill="${clothD}" opacity=".55"/>`);
         add(`<path d="M38 90 L51 90 L51 94 L38 94Z M69 90 L82 90 L82 94 L69 94Z" fill="${clothD}"/>`);
-        add(`<circle cx="92.5" cy="86" r="3.4" fill="#e0a526" stroke="${clothD}" stroke-width="1"/>`);
+        B.ar.push(`<circle cx="92.5" cy="86" r="3.4" fill="#e0a526" stroke="${clothD}" stroke-width="1"/>`);
         add(`<rect x="33" y="112" width="54" height="5" fill="#5a4026"/><rect x="56" y="111.5" width="8" height="6" rx="1" fill="#c9a227"/>`);
         break;
       case 1: // t-shirt
@@ -99,7 +106,7 @@
       case 3: { // jersey
         const t = light(cloth) ? INK : '#fff';
         add(`<path d="M52 71 L60 81 L68 71Z" fill="${skinD}"/><path d="M50 71 L60 83 L70 71" fill="none" stroke="${t}" stroke-width="2"/>`);
-        add(`<rect x="21" y="86" width="13" height="3" fill="${t}" opacity=".8"/><rect x="86" y="86" width="13" height="3" fill="${t}" opacity=".8"/>`);
+        B.al.push(`<rect x="21" y="86" width="13" height="3" fill="${t}" opacity=".8"/>`); B.ar.push(`<rect x="86" y="86" width="13" height="3" fill="${t}" opacity=".8"/>`);
         add(`<text x="60" y="106" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="17" fill="${t}">${(o.bg * 3 + o.skin + 1) % 23 + 1}</text>`);
         break; }
       case 4: // suit and tie
@@ -123,6 +130,7 @@
     if (o.extra === 5) add(`<path d="M40 72 L42 112 M80 72 L78 112" stroke="#4a5a3a" stroke-width="5" stroke-linecap="round"/>`);
 
     // head
+    into = 'head';
     add(`<circle cx="36" cy="50" r="5" fill="${skinD}"/><circle cx="84" cy="50" r="5" fill="${skinD}"/>`);
     add(`<ellipse cx="60" cy="47" rx="23.5" ry="25" fill="${skin}"/>`);
 
@@ -153,10 +161,11 @@
         default: return `<circle cx="${x}" cy="50" r="2.8" fill="${INK}"/>`;
       }
     };
-    add(eye(51) + eye(69));
+    B.eyes.push(eye(51) + eye(69));
     const browY = o.eyes === 4 ? 44 : 42.5;
     add(`<path d="M46.5 ${browY + 0.6} L55 ${browY - 0.6} M65 ${browY - 0.6} L73.5 ${browY + 0.6}" stroke="${scarf ? INK : hairD}" stroke-width="2.2" stroke-linecap="round" opacity=".85"/>`);
     add(`<path d="M60 52 Q62.5 56 59 57.5" fill="none" stroke="${skinD}" stroke-width="1.8" stroke-linecap="round"/>`);
+    into = 'mouth';
     switch (o.mouth) {
       case 1: add(`<path d="M52 60 Q60 70 68 60Z" fill="${INK}"/><path d="M53.5 60.5 L66.5 60.5 L65.5 62.5 L54.5 62.5Z" fill="#fff"/>`); break;
       case 2: add(`<ellipse cx="60" cy="63" rx="3.6" ry="4.4" fill="${INK}"/>`); break;
@@ -164,6 +173,8 @@
       case 4: add(`<path d="M54 62.5 Q62 64.5 67 59.5" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>`); break;
       default: add(`<path d="M53 60 Q60 66.5 67 60" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>`);
     }
+    into = 'head2';
+    B.head2 = [];
     // glasses
     if (o.extra === 1) add(`<g fill="none" stroke="${INK}" stroke-width="1.8"><rect x="44.5" y="44.5" width="13" height="10" rx="3.5"/><rect x="62.5" y="44.5" width="13" height="10" rx="3.5"/><path d="M57.5 48.5 Q60 46.5 62.5 48.5 M44.5 48 L37 46 M75.5 48 L83 46"/></g>`);
     if (o.extra === 2) add(`<g><rect x="44" y="44.5" width="14" height="9.5" rx="3.5" fill="${INK}"/><rect x="62" y="44.5" width="14" height="9.5" rx="3.5" fill="${INK}"/><path d="M58 48 L62 48 M44 47.5 L37 46 M76 47.5 L83 46" stroke="${INK}" stroke-width="1.8"/></g>`);
@@ -181,7 +192,11 @@
     const bgEl = opts.bg === false ? '' : opts.crop === 'full'
       ? `<rect x="0" y="0" width="120" height="160" rx="14" fill="${bg}"/><ellipse cx="60" cy="154" rx="34" ry="5" fill="#000" opacity=".1"/>`
       : `<rect x="14" y="8" width="92" height="92" fill="${bg}"/>`;
-    return `<svg viewBox="${crop}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">${bgEl}${parts.join('')}</svg>`;
+    const j = (k) => B[k].join('');
+    // a wide-open cheering mouth, shown only while the character celebrates
+    const cheerMouth = `<g class="qc-mo"><path d="M51.5 59 Q60 73 68.5 59Z" fill="${INK}"/><path d="M53 59.6 L67 59.6 L66 62 L54 62Z" fill="#fff"/><ellipse cx="60" cy="66.6" rx="4.2" ry="2.4" fill="#d9534f"/></g>`;
+    const fig = `<g class="qc-fig"><g class="qc-hb">${j('hb')}</g>${j('back')}<g class="qc-legs">${j('legs')}</g><g class="qc-al">${j('al')}</g><g class="qc-ar">${j('ar')}</g>${j('body')}<g class="qc-head">${j('head')}<g class="qc-eyes">${j('eyes')}</g><g class="qc-mouth">${j('mouth')}</g>${cheerMouth}${j('head2')}</g></g>`;
+    return `<svg viewBox="${crop}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">${bgEl}${fig}</svg>`;
   };
 
   /** Old emoji avatars still turn into a stable character. */
