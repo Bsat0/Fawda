@@ -7,19 +7,20 @@
 <link rel="icon" href="/favicon.svg">
 <link rel="stylesheet" href="/css/app.css">
 <style>
-  .pinbar { background: #fff; color: var(--ink); border-radius: 22px; padding: 18px 26px; display: flex; align-items: center; gap: 26px; flex-wrap: wrap; justify-content: center; box-shadow: 0 16px 40px rgba(0,0,0,.3); }
+  .pinbar { background: #fff; color: var(--ink); border-radius: 16px; padding: 18px 26px; display: flex; align-items: center; gap: 26px; flex-wrap: wrap; justify-content: center; box-shadow: 0 16px 40px rgba(0,0,0,.3); }
   .pinbar .step { font-weight: 800; font-size: 1.15rem; }
-  .pinbar .url { font-size: 1.7rem; font-weight: 900; color: var(--violet); }
-  .pinbar .pin { font-size: clamp(2.8rem, 7vw, 4.6rem); font-weight: 900; letter-spacing: .08em; line-height: 1; }
+  .pinbar .url { font-size: 1.6rem; font-weight: 800; }
+  .pinbar .pin { font-size: clamp(2.8rem, 7vw, 4.6rem); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: .08em; line-height: 1; }
   .pinbar .divider { width: 2px; align-self: stretch; background: var(--line); }
   .players { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 26px; }
   .pinbar .qr { width: 150px; cursor: zoom-in; border-radius: 12px; overflow: hidden; display: block; }
   .pinbar .qr svg { display: block; width: 100%; height: auto; }
   .qr-big { width: min(80vh, 90vw); margin: 0 auto; border-radius: 18px; overflow: hidden; }
   .qr-big svg { display: block; width: 100%; height: auto; }
-  .pl { display: inline-flex; align-items: center; gap: 8px; background: rgba(255,255,255,.14); border: 0; color: #fff; font: inherit; font-weight: 800; font-size: 1.15rem; padding: 10px 16px; border-radius: 14px; cursor: pointer; animation: pop .25s ease-out; }
+  .pl { display: inline-flex; flex-direction: column; align-items: center; gap: 6px; width: 104px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); color: #fff; font: inherit; font-weight: 700; font-size: .95rem; padding: 10px 8px; border-radius: 12px; cursor: pointer; animation: pop .25s ease-out; }
   .pl:hover { background: var(--danger); }
-  .pl:hover::after { content: " ✕"; }
+  .pl span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pl .char-full { border-radius: 8px; overflow: hidden; }
   .pl.off { opacity: .5; }
   .count-badge { font-size: 1.4rem; font-weight: 900; display: flex; align-items: center; gap: 8px; }
   .stage { flex: 1; display: flex; flex-direction: column; gap: 18px; padding: 10px 24px 24px; max-width: 1300px; width: 100%; margin: 0 auto; }
@@ -53,6 +54,7 @@
 <div class="screen" id="screen"><div class="stage"><p class="center">Connecting…</p></div></div>
 
 <script src="/js/qr.js"></script>
+<script src="/js/character.js"></script>
 <script src="/js/common.js"></script>
 <script>
 (function () {
@@ -141,14 +143,14 @@
         <div class="center"><div class="step">2. Enter Game PIN</div><div class="pin">${v.pin.slice(0, 3)} ${v.pin.slice(3)}</div></div>
         <div class="divider"></div>
         <div class="center"><div class="step">or scan</div><button class="qr" id="qr" style="border:0;padding:0;background:none" title="Show bigger" aria-label="Show the QR code bigger">${QS_QR.svg(joinUrl, { label: 'QR code to join the game' })}</button></div>
-        <button class="btn secondary sm" id="copy-link">🔗 Copy join link</button>
+        <button class="btn secondary sm" id="copy-link">Copy join link</button>
       </div>
       <div class="row" style="justify-content:space-between;margin-top:6px">
-        <div class="count-badge">👥 <span id="pcount">0</span> <span style="font-weight:700;font-size:1rem;opacity:.8">players</span></div>
+        <div class="count-badge"><span id="pcount">0</span> <span style="font-weight:700;font-size:1rem;opacity:.8">players</span></div>
         <div class="controls">
           <label class="chip" style="cursor:pointer"><input type="checkbox" id="show-dev" ${v.settings.showOnDevices ? 'checked' : ''}> Questions on players' phones</label>
-          <button class="btn on-dark sm" id="lock">${v.locked ? '🔒 Locked' : '🔓 Open'}</button>
-          <button class="btn lg" id="start">Start ▶</button>
+          <button class="btn on-dark sm" id="lock">${v.locked ? 'Locked' : 'Open to join'}</button>
+          <button class="btn lg spark" id="start">Start game</button>
         </div>
       </div>
       <div class="players" id="players"></div>
@@ -170,9 +172,9 @@
     if (list.length > lastCount) QS.sfx.join();
     lastCount = list.length;
     QS.$('#pcount').textContent = list.length;
-    QS.$('#players').innerHTML = list.map((p) => `<button class="pl ${p.connected ? '' : 'off'}" data-pid="${p.id}" data-name="${esc(p.name)}" title="Remove ${esc(p.name)}">${QS.badge(p.avatar, p.color, 36)} ${esc(p.name)}</button>`).join('');
+    QS.$('#players').innerHTML = list.map((p) => `<button class="pl ${p.connected ? '' : 'off'}" data-pid="${p.id}" data-name="${esc(p.name)}" title="Remove ${esc(p.name)}">${QS.figure(p.avatar, 64)}<span>${esc(p.name)}</span></button>`).join('');
     QS.$('#start').disabled = !list.length;
-    QS.$('#lock').textContent = v.locked ? '🔒 Locked' : '🔓 Open';
+    QS.$('#lock').textContent = v.locked ? 'Locked' : 'Open to join';
   }
 
   /* ---------- question phases ---------- */
@@ -183,12 +185,12 @@
         <h1>${esc(v.question.text)}</h1>
         <div class="progress" style="max-width:520px;margin:30px auto 0"><i id="intro-bar"></i></div>
       </div></div>
-      <div class="controls"><button class="btn on-dark sm" id="skip">Skip ⏭</button></div>
+      <div class="controls"><button class="btn on-dark sm" id="skip">Skip</button></div>
     </div>`;
     QS.$('#skip').onclick = () => act('next');
   }
   function typeLabel(q) {
-    return { quiz: 'Pick the right answer', truefalse: 'True or false?', type: '⌨️ Type your answer', poll: '📊 Poll — no wrong answers' }[q.type] + (q.points === 2 ? ' · ⭐ Double points' : '');
+    return { quiz: 'Pick the right answer', truefalse: 'True or false?', type: 'Type the answer', poll: 'Poll: no wrong answers' }[q.type] + (q.points === 2 ? ' · Double points' : '');
   }
 
   function question() {
@@ -198,11 +200,11 @@
       <div class="question-box">${esc(q.text)}</div>
       <div class="mid">
         <div class="timer-ring" id="ring" style="margin:0 auto"><span>${q.time}</span></div>
-        <div>${q.image ? `<img class="q-image" src="${esc(q.image)}" alt="">` : q.type === 'type' ? '<p class="center" style="font-size:1.6rem;font-weight:800">⌨️ Type your answer on your phone</p>' : ''}</div>
+        <div>${q.image ? `<img class="q-image" src="${esc(q.image)}" alt="">` : q.type === 'type' ? '<p class="center" style="font-size:1.6rem;font-weight:800">Type your answer on your phone</p>' : ''}</div>
         <div class="side-num"><div class="big" id="answered">${v.answeredCount}</div><div class="lbl" id="answered-of">of ${v.playerCount} answered</div></div>
       </div>
       ${q.options ? `<div class="answers ${q.options.length > 4 ? '' : ''}">${q.options.map((o, i) => QS.tile(i, o, '', 'div')).join('')}</div>` : ''}
-      <div class="controls"><button class="btn on-dark sm" id="skip">Stop timer ⏹</button></div>
+      <div class="controls"><button class="btn on-dark sm" id="skip">Stop timer</button></div>
     </div>`;
     QS.$('#skip').onclick = () => act('next');
   }
@@ -225,7 +227,7 @@
       <div class="question-box">${esc(q.text)}</div>
       ${q.type !== 'poll' ? `<p class="center" style="font-weight:800;font-size:1.2rem;margin:0">${v.correctCount} of ${v.playerCount} got it right</p>` : ''}
       ${body}
-      <div class="controls"><button class="btn lg" id="next">${last ? 'See the winners 🏆' : 'Next ➜'}</button></div>
+      <div class="controls"><button class="btn lg spark" id="next">${last ? 'Show the winners' : 'Next'}</button></div>
     </div>`;
     requestAnimationFrame(() => setTimeout(() => QS.$$('.bars i').forEach((i) => { i.style.height = i.dataset.h + '%'; }), 50));
     QS.$('#next').onclick = () => act('next');
@@ -237,11 +239,11 @@
       <h1 class="center">Scoreboard</h1>
       <div class="center-col">${(v.leaderboard || []).map((p, i) => `
         <div class="leader" style="animation-delay:${i * 60}ms"><span class="rk">${p.rank}</span>${QS.badge(p.avatar, p.color, 38)}<span class="nm">${esc(p.name)}</span>
-        ${p.gained ? `<span class="gain">+${QS.num(p.gained)}</span>` : '<span class="small" style="color:var(--muted)">+0</span>'}
-        ${p.streak >= 2 ? `<span class="pill warn">🔥 ${p.streak}</span>` : ''}
+        ${p.gained ? `<span class="gain">+${QS.num(p.gained)}</span>` : '<span class="small" style="opacity:.6">+0</span>'}
+        ${p.streak >= 2 ? `<span class="pill warn">Streak ${p.streak}</span>` : ''}
         ${p.moved > 0 ? `<span class="up">▲${p.moved}</span>` : p.moved < 0 ? `<span class="down">▼${-p.moved}</span>` : ''}
         <span>${QS.num(p.score)}</span></div>`).join('')}</div>
-      <div class="controls"><button class="btn lg" id="next">Next question ➜</button></div>
+      <div class="controls"><button class="btn lg spark" id="next">Next question</button></div>
     </div>`;
     QS.$('#next').onclick = () => act('next');
     QS.$('#next').focus();
@@ -250,15 +252,15 @@
   function ended() {
     const lb = v.leaderboard || [];
     const p = (n) => lb[n - 1];
-    const place = (n) => p(n) ? `<div class="place p${n}"><div class="av">${QS.badge(p(n).avatar, p(n).color, 70)}</div><div class="who">${esc(p(n).name)}</div><div style="font-weight:800;margin-bottom:6px">${QS.num(p(n).score)}</div><div class="block">${n}</div></div>` : '';
+    const place = (n) => p(n) ? `<div class="place p${n}"><div class="av">${QS.figure(p(n).avatar, n === 1 ? 130 : 110)}</div><div class="who">${esc(p(n).name)}</div><div style="font-weight:800;margin-bottom:6px">${QS.num(p(n).score)}</div><div class="block">${n}</div></div>` : '';
     screen.innerHTML = `<div class="stage">
-      <h1 class="center">🏆 ${esc(v.title)}</h1>
+      <h1 class="center">${esc(v.title)}</h1>
       <div class="podium">${place(2)}${place(1)}${place(3)}</div>
       <p class="center" style="font-weight:800">${v.stats.players} players · ${v.stats.accuracy}% correct answers</p>
       ${lb.length > 3 ? `<h2 class="center" style="margin:10px 0 0">Full ranking</h2><div class="center-col">${lb.map((x, i) => `
-        <div class="leader ${i === lb.length - 1 ? 'last' : ''}" style="animation-delay:${1500 + i * 80}ms"><span class="rk">${x.rank <= 3 ? ['🥇', '🥈', '🥉'][x.rank - 1] : x.rank}</span>${QS.badge(x.avatar, x.color, 34)}<span class="nm">${esc(x.name)}</span><span class="small" style="color:var(--muted)">${x.correct} correct</span><span>${QS.num(x.score)}</span></div>`).join('')}</div>` : ''}
+        <div class="leader ${i === lb.length - 1 ? 'last' : ''}" style="animation-delay:${1500 + i * 80}ms"><span class="rk">${x.rank}</span>${QS.badge(x.avatar, x.color, 34)}<span class="nm">${esc(x.name)}</span><span class="small" style="opacity:.6">${x.correct} correct</span><span>${QS.num(x.score)}</span></div>`).join('')}</div>` : ''}
       <div class="row" style="justify-content:center">
-        ${v.reportId ? `<a class="btn lg" href="/report.html?id=${v.reportId}">📊 Full report</a>` : ''}
+        ${v.reportId ? `<a class="btn lg" href="/report.html?id=${v.reportId}">Full report</a>` : ''}
         <a class="btn lg on-dark" href="/dashboard.html">Back to dashboard</a>
       </div>
     </div>`;

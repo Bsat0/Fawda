@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#16123a">
+<meta name="theme-color" content="#0e1828">
 <title>Challenge — QuizSpark</title>
 <link rel="icon" href="/favicon.svg">
 <link rel="stylesheet" href="/css/app.css">
@@ -22,6 +22,7 @@
 <div class="game-top"><span id="logo"></span><div class="spacer"></div><span class="chip hidden" id="top-info"></span><button class="btn on-dark sm" id="mute" aria-label="Sound on or off"></button></div>
 <div class="screen"><div class="pbox" id="screen"><p class="center">Loading…</p></div></div>
 
+<script src="/js/character.js"></script>
 <script src="/js/common.js"></script>
 <script>
 (async function () {
@@ -64,13 +65,13 @@
     } else return fail('No challenge code given.');
 
     document.title = title + ' — QuizSpark';
-    const me = { avatar: localStorage.getItem('qs_avatar') || QS.AVATARS[0], color: localStorage.getItem('qs_color') || QS.CHAR_COLORS[0] };
+    const me = { avatar: QS.myCharacter() }; me.color = QS.charColor(me.avatar);
     screen.innerHTML = `<div class="centered"><form class="panel" id="f">
       <div class="center"><div class="bigav">${esc(emoji)}</div><h2 style="margin:8px 0 4px">${esc(title)}</h2><p class="muted small">${meta}</p>${desc ? `<p>${esc(desc)}</p>` : ''}</div>
       <div id="err" class="error-box hidden"></div>
       ${code ? `<label class="field">Your name <span class="hint">So your result shows on the leaderboard</span><input class="input" id="name" maxlength="20" value="${esc(localStorage.getItem('qs_nick') || '')}" required></label>
-        <div class="field center" style="margin-bottom:6px">Choose your character</div><div id="avs"></div>` : ''}
-      <button class="btn block lg teal" style="margin-top:16px">Start ▶</button>
+        <div class="field center" style="margin-bottom:6px">Create your character</div><div id="avs"></div>` : ''}
+      <button class="btn block lg spark" style="margin-top:16px">Start</button>
       ${code ? `<h3 style="margin-top:22px">Leaderboard</h3>${board(lb)}` : ''}
     </form></div>`;
     if (code) QS.characterPicker(QS.$('#avs'), me);

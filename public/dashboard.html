@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="/css/app.css">
 <style>
   .hello { display: flex; align-items: center; gap: 16px; }
-  .hello .av { width: 64px; height: 64px; border-radius: 20px; background: #fff; box-shadow: var(--shadow); display: grid; place-items: center; font-size: 2.2rem; }
+  .hello .av { width: 56px; height: 56px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-size: 1.2rem; font-weight: 800; }
   .quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 28px; }
   .quick a { text-decoration: none; color: var(--ink); display: flex; gap: 14px; align-items: center; }
   .quick a:hover { transform: translateY(-2px); }
@@ -19,7 +19,7 @@
   .menu { position: relative; }
   .menu-pop { position: absolute; right: 0; bottom: 44px; background: #fff; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.18); padding: 6px; min-width: 160px; z-index: 5; }
   .menu-pop button { display: block; width: 100%; text-align: left; font: inherit; font-weight: 700; padding: 10px 12px; border: 0; background: none; border-radius: 8px; cursor: pointer; }
-  .menu-pop button:hover { background: #f3eee6; }
+  .menu-pop button:hover { background: var(--soft); }
   .menu-pop button.del { color: var(--danger); }
   .code { font-family: ui-monospace, Menlo, monospace; font-weight: 800; letter-spacing: .08em; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
@@ -100,7 +100,7 @@
         <h2>Your profile</h2>
         <label class="field">Name players see<input class="input" id="p-name" maxlength="40"></label>
         <div class="field" style="margin-bottom:6px">Avatar</div>
-        <div id="p-avatars"></div>
+        <div id="p-avatars" class="hidden"></div>
         <button class="btn" style="margin-top:18px">Save profile</button>
       </form>
       <form class="card" id="pw-form">
@@ -116,6 +116,7 @@
   </section>
 </main>
 
+<script src="/js/character.js"></script>
 <script src="/js/common.js"></script>
 <script>
 (async function () {
@@ -125,7 +126,7 @@
   const esc = QS.esc;
 
   function paintHello() {
-    QS.$('#h-av').textContent = user.avatar;
+    QS.$('#h-av').textContent = QS.initials(user.displayName);
     QS.$('#h-name').textContent = user.displayName;
   }
   paintHello();
@@ -249,7 +250,7 @@
         <div class="main"><b>${esc(i.note || 'Invite link')}</b><span class="small muted" style="word-break:break-all">${esc(link(i.code))}</span></div>
         <button class="btn sm" data-inv-copy="${i.code}">Copy link</button><button class="btn ghost sm" data-inv-del="${i.code}" style="color:var(--danger)">Cancel</button></div>`).join('')}</div>`
         : '<p class="muted">No open invite links.</p>';
-      QS.$('#host-list').innerHTML = hosts.length ? `<div class="list">${hosts.map((h) => `<div class="list-row"><div class="em">${esc(h.avatar)}</div>
+      QS.$('#host-list').innerHTML = hosts.length ? `<div class="list">${hosts.map((h) => `<div class="list-row"><div class="em" style="background:var(--ink);color:#fff;font-size:.85rem;font-weight:800">${esc(QS.initials(h.displayName))}</div>
         <div class="main"><b>${esc(h.displayName)}</b><span class="small muted">@${esc(h.username)} · joined ${QS.when(h.createdAt)} · ${h.quizzes} quiz${h.quizzes === 1 ? '' : 'zes'}</span></div>
         <span class="pill ${h.disabled ? 'off' : 'ok'}">${h.disabled ? 'Turned off' : 'Active'}</span>
         <button class="btn ${h.disabled ? 'secondary' : 'ghost'} sm" data-host-toggle="${h.id}" data-off="${h.disabled ? 1 : 0}">${h.disabled ? 'Turn back on' : 'Turn off'}</button></div>`).join('')}</div>`

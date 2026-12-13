@@ -17,11 +17,11 @@
   .meter i { display: block; height: 100%; border-radius: 99px; }
   .qrow { background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; margin-bottom: 14px; }
   .qrow .head { display: flex; gap: 12px; align-items: flex-start; }
-  .qrow .n { width: 36px; height: 36px; border-radius: 10px; background: #f3eee6; display: grid; place-items: center; font-weight: 900; flex: none; }
+  .qrow .n { width: 36px; height: 36px; border-radius: 10px; background: var(--soft); display: grid; place-items: center; font-weight: 900; flex: none; }
   .dist { display: grid; gap: 6px; margin-top: 12px; }
   .dist .d { display: grid; grid-template-columns: 26px 1fr 60px; gap: 10px; align-items: center; font-weight: 700; font-size: .92rem; }
   .dist .d .sw { width: 26px; height: 26px; border-radius: 7px; color: #fff; display: grid; place-items: center; font-size: .8rem; }
-  .dist .track { background: #f3eee6; border-radius: 8px; height: 26px; position: relative; overflow: hidden; }
+  .dist .track { background: var(--soft); border-radius: 8px; height: 26px; position: relative; overflow: hidden; }
   .dist .track i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 8px; opacity: .85; }
   .dist .track span { position: relative; padding: 0 10px; line-height: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
   .hard { border: 2px solid #ffd0c0; }
@@ -29,6 +29,7 @@
 </head>
 <body>
 <main class="wrap page" id="main"><p>Loading…</p></main>
+<script src="/js/character.js"></script>
 <script src="/js/common.js"></script>
 <script>
 (async function () {
@@ -74,11 +75,11 @@
       <div class="stat"><div class="num">${players.length}</div><div class="lbl">Players</div></div>
       <div class="stat"><div class="num">${r.questions.length}</div><div class="lbl">Questions</div></div>
       <div class="stat"><div class="num">${r.accuracy == null ? '—' : r.accuracy + '%'}</div><div class="lbl">Correct answers</div></div>
-      <div class="stat"><div class="num">${players[0] ? esc(players[0].avatar) + ' ' + esc(players[0].name) : '—'}</div><div class="lbl">Winner</div></div>
+      <div class="stat"><div class="num">${players[0] ? esc(players[0].name) : '—'}</div><div class="lbl">Winner</div></div>
     </div>
     <div class="tabs"><button class="active" data-t="players">Players</button><button data-t="questions">Questions</button></div>
     <section id="t-players">${players.length ? `<table><thead><tr><th>#</th><th>Player</th><th>Score</th><th>Correct</th><th style="width:30%"></th></tr></thead><tbody>
-      ${players.map((p, i) => { const c = correctOf(p); const pc = gradable.length ? Math.round((c / gradable.length) * 100) : 0; return `<tr data-p="${i}"><td><b>${i + 1}</b></td><td>${esc(p.avatar)} <b>${esc(p.name)}</b>${p.userId ? ' <span class="pill">account</span>' : ''}</td><td><b>${QS.num(p.score)}</b></td><td>${c} / ${gradable.length}</td><td><div class="meter"><i style="width:${pc}%;background:${color(pc)}"></i></div></td></tr>`; }).join('')}
+      ${players.map((p, i) => { const c = correctOf(p); const pc = gradable.length ? Math.round((c / gradable.length) * 100) : 0; return `<tr data-p="${i}"><td><b>${i + 1}</b></td><td style="display:flex;align-items:center;gap:8px">${QS.badge(p.avatar, null, 28)} <b>${esc(p.name)}</b>${p.userId ? ' <span class="pill">account</span>' : ''}</td><td><b>${QS.num(p.score)}</b></td><td>${c} / ${gradable.length}</td><td><div class="meter"><i style="width:${pc}%;background:${color(pc)}"></i></div></td></tr>`; }).join('')}
       </tbody></table><p class="small muted">Tap a player to see each of their answers.</p>` : '<div class="empty"><div class="big">🕒</div><h3>No one has played yet</h3><p class="muted">Results appear here as players finish.</p></div>'}</section>
     <section id="t-questions" class="hidden">
       ${hardest.length ? `<p class="muted">🧐 Highlighted questions were the hardest — worth going over again with your group.</p>` : ''}
@@ -109,7 +110,7 @@
   QS.$('#t-players').addEventListener('click', (e) => {
     const tr = e.target.closest('tr[data-p]'); if (!tr) return;
     const p = players[Number(tr.dataset.p)];
-    QS.modal(`<h2>${esc(p.avatar)} ${esc(p.name)}</h2><p class="muted">${QS.num(p.score)} points · ${correctOf(p)} of ${gradable.length} correct</p>
+    QS.modal(`<h2>${esc(p.name)}</h2><p class="muted">${QS.num(p.score)} points · ${correctOf(p)} of ${gradable.length} correct</p>
       <div class="stack">${r.questions.map((q, i) => { const a = p.answers[i];
         const given = !a || a.choice === null || a.choice === undefined ? '<i class="muted">No answer</i>' : esc(q.type === 'type' ? a.choice : q.options[a.choice]);
         const mark = q.type === 'poll' ? '📊' : a && a.correct ? '✅' : '❌';
