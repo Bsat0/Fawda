@@ -22,13 +22,20 @@ const SESSION_DAYS = 30;
 /* ------------------------------------------------------------------ */
 /* Storage                                                             */
 /* ------------------------------------------------------------------ */
-let db = { users: [], sessions: {}, quizzes: [], reports: [], challenges: [], history: [] };
+let db = { users: [], sessions: {}, quizzes: [], reports: [], challenges: [], history: [], invites: [] };
 
 function loadDb() {
   try {
     const saved = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
     db = Object.assign(db, saved);
   } catch (e) { /* first run */ }
+  // Accounts made before owners existed: the earliest becomes the owner, the rest hosts.
+  if (db.users.length && !db.users.some((u) => u.role === 'owner')) {
+    const first = db.users.slice().sort((a, b) => a.createdAt - b.createdAt)[0];
+    db.users.forEach((u) => { u.role = u === first ? 'owner' : (u.role || 'host'); });
+    save();
+  }
+  if (!db.invites) db.invites = [];
   seed();
 }
 
@@ -57,7 +64,7 @@ const safeUrl = (v) => {
 function hashPw(pw, salt) { return crypto.scryptSync(pw, salt, 64).toString('hex'); }
 
 function publicUser(u) {
-  return u && { id: u.id, username: u.username, displayName: u.displayName, avatar: u.avatar, createdAt: u.createdAt };
+  return u && { id: u.id, username: u.username, displayName: u.displayName, avatar: u.avatar, createdAt: u.createdAt, isOwner: u.role === 'owner' };
 }
 
 function parseCookies(req) {
@@ -75,7 +82,8 @@ function currentUser(req) {
   const s = db.sessions[tok];
   if (!s) return null;
   if (Date.now() - s.created > SESSION_DAYS * 864e5) { delete db.sessions[tok]; save(); return null; }
-  return db.users.find((u) => u.id === s.userId) || null;
+  const u = db.users.find((x) => x.id === s.userId);
+  return u && !u.disabled ? u : null;
 }
 
 function startSession(res, user) {
@@ -296,7 +304,7 @@ function hostView(g) {
     locked: g.locked, settings: g.settings, playerCount: list.length,
     answeredCount: g.answers ? g.answers.size : 0, reportId: g.reportId || null,
   };
-  if (g.state === 'lobby') v.players = list.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, connected: p.connected }));
+  if (g.state === 'lobby') v.players = list.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, color: p.color, connected: p.connected }));
   if (q && g.state !== 'lobby') v.question = questionForPlayers(q, reveal && g.state === 'reveal');
   if (g.state === 'reveal') {
     v.counts = counts(g, q);
@@ -304,9 +312,11 @@ function hostView(g) {
     v.correctCount = [...g.answers.values()].filter((a) => a.correct).length;
   }
   if (g.state === 'leaderboard' || g.state === 'ended') {
-    v.leaderboard = list.slice(0, 10).map((p) => ({
-      id: p.id, name: p.name, avatar: p.avatar, score: p.score, rank: p.rank,
-      moved: p.prevRank ? p.prevRank - p.rank : 0, streak: p.streak,
+    const last = (p) => { const a = p.answers[g.qIndex]; return a ? (a.points || 0) + (a.bonus || 0) : 0; };
+    v.leaderboard = list.slice(0, g.state === 'ended' ? 300 : 10).map((p) => ({
+      id: p.id, name: p.name, avatar: p.avatar, color: p.color, score: p.score, rank: p.rank,
+      moved: p.prevRank ? p.prevRank - p.rank : 0, streak: p.streak, gained: last(p),
+      correct: p.answers.filter((a) => a && a.correct).length,
     }));
   }
   if (g.state === 'ended') {
@@ -333,7 +343,7 @@ function playerView(g, p) {
     role: 'player', pin: g.pin, state: g.state, title: g.quiz.title, emoji: g.quiz.emoji,
     total: g.quiz.questions.length, qIndex: g.qIndex, serverNow: Date.now(), phaseEnds: g.phaseEnds,
     playerCount: g.players.size, showOnDevices: g.settings.showOnDevices,
-    me: { id: p.id, name: p.name, avatar: p.avatar, score: p.score, rank: p.rank || null, streak: p.streak },
+    me: { id: p.id, name: p.name, avatar: p.avatar, color: p.color, score: p.score, rank: p.rank || null, streak: p.streak },
   };
   if (q && g.state !== 'lobby') {
     v.question = questionForPlayers(q, g.state === 'reveal');
@@ -350,7 +360,8 @@ function playerView(g, p) {
     }
   }
   if (g.state === 'ended') {
-    v.podium = ranked(g).slice(0, 3).map((x) => ({ name: x.name, avatar: x.avatar, score: x.score, rank: x.rank }));
+    v.standings = ranked(g).slice(0, 300).map((x) => ({ id: x.id, name: x.name, avatar: x.avatar, color: x.color, score: x.score, rank: x.rank }));
+    v.podium = v.standings.slice(0, 3);
     v.myCorrect = p.answers.filter((a) => a && a.correct).length;
     v.gradable = g.quiz.questions.slice(0, g.qIndex + 1).filter((q2) => q2.type !== 'poll').length;
   }
@@ -419,7 +430,7 @@ function finishGame(g) {
       id: uid(8), kind: 'live', quizId: g.quizId, title: g.quiz.title, emoji: g.quiz.emoji,
       ownerId: g.hostId, startedAt: g.created, endedAt: Date.now(), questions,
       players: list.map((p) => ({
-        name: p.name, avatar: p.avatar, userId: p.userId || null, score: p.score, rank: p.rank,
+        name: p.name, avatar: p.avatar, color: p.color, userId: p.userId || null, score: p.score, rank: p.rank,
         answers: questions.map((_, i) => p.answers[i] || null),
       })),
     };
@@ -496,7 +507,7 @@ function finishAttempt(a) {
     const ch = db.challenges.find((c) => c.code === a.challengeCode);
     const rep = ch && db.reports.find((r) => r.id === ch.reportId);
     if (rep) {
-      rep.players.push({ name: a.name, avatar: a.avatar, userId: a.userId || null, score: a.score, answers: a.answers, at: Date.now() });
+      rep.players.push({ name: a.name, avatar: a.avatar, color: a.color, userId: a.userId || null, score: a.score, answers: a.answers, at: Date.now() });
       rep.endedAt = Date.now();
       const board = challengeBoard(rep);
       const me = board.find((p) => p.name.toLowerCase() === a.name.toLowerCase());
@@ -519,7 +530,7 @@ function challengeBoard(rep) {
     if (!best.has(k) || best.get(k).score < p.score) best.set(k, p);
   }
   return [...best.values()].sort((a, b) => b.score - a.score)
-    .map((p, i) => ({ name: p.name, avatar: p.avatar, score: p.score, rank: i + 1, correct: p.answers.filter((x) => x && x.correct).length }));
+    .map((p, i) => ({ name: p.name, avatar: p.avatar, color: p.color, score: p.score, rank: i + 1, correct: p.answers.filter((x) => x && x.correct).length }));
 }
 
 function newChallengeCode() {
@@ -596,6 +607,9 @@ const route = (method, pattern, fn) => routes.push({ method, re: new RegExp('^' 
 /* --- accounts --- */
 route('POST', '/api/auth/register', async (req, res, ctx) => {
   const b = ctx.body;
+  // The first account is the owner. After that, only people with an invite link can sign up.
+  const invite = db.users.length ? db.invites.find((i) => i.code === String(b.invite || '') && !i.usedBy && !i.revoked) : null;
+  if (db.users.length && !invite) return fail(res, 403, 'You need an invite link from the owner to create a host account.');
   const username = str(b.username, 24).toLowerCase();
   const password = typeof b.password === 'string' ? b.password : '';
   const displayName = str(b.displayName, 40) || username;
@@ -603,8 +617,9 @@ route('POST', '/api/auth/register', async (req, res, ctx) => {
   if (password.length < 6) return fail(res, 400, 'Passwords need at least 6 characters.');
   if (db.users.some((u) => u.username === username)) return fail(res, 409, 'That username is taken. Try another one.');
   const salt = uid(12);
-  const user = { id: uid(8), username, displayName, avatar: str(b.avatar, 8) || '🦊', salt, hash: hashPw(password, salt), createdAt: Date.now() };
+  const user = { id: uid(8), username, displayName, avatar: str(b.avatar, 8) || '🦊', salt, hash: hashPw(password, salt), createdAt: Date.now(), role: db.users.length ? 'host' : 'owner' };
   db.users.push(user);
+  if (invite) { invite.usedBy = user.id; invite.usedAt = Date.now(); }
   startSession(res, user);
   send(res, 201, { user: publicUser(user) });
 });
@@ -617,6 +632,7 @@ route('POST', '/api/auth/login', async (req, res, ctx) => {
   const user = db.users.find((u) => u.username === username);
   const ok = user && crypto.timingSafeEqual(Buffer.from(hashPw(password, user.salt), 'hex'), Buffer.from(user.hash, 'hex'));
   if (!ok) { noteFailedTry(ip); return fail(res, 401, 'Wrong username or password.'); }
+  if (user.disabled) return fail(res, 403, 'The owner has turned off this account.');
   loginTries.delete(ip);
   startSession(res, user);
   send(res, 200, { user: publicUser(user) });
@@ -628,7 +644,7 @@ route('POST', '/api/auth/logout', async (req, res) => {
   send(res, 200, { ok: true }, { 'Set-Cookie': 'qs_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0' });
 });
 
-route('GET', '/api/me', async (req, res, ctx) => send(res, 200, { user: publicUser(ctx.user), categories: CATEGORIES, times: TIMES }));
+route('GET', '/api/me', async (req, res, ctx) => send(res, 200, { user: publicUser(ctx.user), setupNeeded: db.users.length === 0, categories: CATEGORIES, times: TIMES }));
 
 route('PUT', '/api/me', async (req, res, ctx) => {
   if (!ctx.user) return fail(res, 401, 'Please log in.');
@@ -642,6 +658,42 @@ route('PUT', '/api/me', async (req, res, ctx) => {
   }
   save();
   send(res, 200, { user: publicUser(ctx.user) });
+});
+
+/* --- host invites (owner only) --- */
+const isOwner = (u) => !!u && u.role === 'owner';
+route('GET', '/api/invites', async (req, res, ctx) => {
+  if (!isOwner(ctx.user)) return fail(res, 403, 'Only the owner can manage hosts.');
+  const hosts = db.users.filter((u) => u.id !== ctx.user.id).map((u) => ({
+    id: u.id, username: u.username, displayName: u.displayName, avatar: u.avatar, createdAt: u.createdAt,
+    quizzes: db.quizzes.filter((q) => q.ownerId === u.id).length, disabled: !!u.disabled,
+  }));
+  const invites = db.invites.filter((i) => !i.usedBy && !i.revoked).map((i) => ({ code: i.code, note: i.note, createdAt: i.createdAt }));
+  send(res, 200, { hosts, invites });
+});
+route('POST', '/api/invites', async (req, res, ctx) => {
+  if (!isOwner(ctx.user)) return fail(res, 403, 'Only the owner can invite hosts.');
+  const inv = { code: uid(9), note: str(ctx.body.note, 60), createdBy: ctx.user.id, createdAt: Date.now(), usedBy: null };
+  db.invites.push(inv); save();
+  send(res, 201, { invite: { code: inv.code, note: inv.note } });
+});
+route('DELETE', '/api/invites/:code', async (req, res, ctx) => {
+  if (!isOwner(ctx.user)) return fail(res, 403, 'Only the owner can manage hosts.');
+  const inv = db.invites.find((i) => i.code === ctx.params.code);
+  if (inv) { inv.revoked = true; save(); }
+  send(res, 200, { ok: true });
+});
+route('GET', '/api/invites/:code/check', async (req, res, ctx) => {
+  const inv = db.invites.find((i) => i.code === ctx.params.code && !i.usedBy && !i.revoked);
+  send(res, 200, { valid: !!inv });
+});
+route('POST', '/api/hosts/:id/access', async (req, res, ctx) => {
+  if (!isOwner(ctx.user)) return fail(res, 403, 'Only the owner can manage hosts.');
+  const u = db.users.find((x) => x.id === ctx.params.id && x.role !== 'owner');
+  if (!u) return fail(res, 404, 'Host not found.');
+  u.disabled = !!ctx.body.disabled;
+  if (u.disabled) for (const [tok, sess] of Object.entries(db.sessions)) if (sess.userId === u.id) delete db.sessions[tok];
+  save(); send(res, 200, { ok: true });
 });
 
 /* --- dashboard --- */
@@ -678,6 +730,7 @@ route('GET', '/api/quizzes/mine', async (req, res, ctx) => {
 });
 
 route('GET', '/api/quizzes/public', async (req, res, ctx) => {
+  if (!ctx.user) return fail(res, 401, 'Please log in.');
   const term = norm(ctx.query.get('q') || '');
   const cat = ctx.query.get('category') || '';
   let list = db.quizzes.filter((q) => q.visibility === 'public' && q.questions.length && !quizProblems(q).length);
@@ -766,8 +819,8 @@ route('POST', '/api/games/:pin/join', async (req, res, ctx) => {
   if (!name) return fail(res, 400, 'Type a nickname first.');
   if ([...g.players.values()].some((p) => p.name.toLowerCase() === name.toLowerCase())) return fail(res, 409, 'Someone already took that nickname. Pick another.');
   const p = {
-    id: uid(6), key: uid(12), name, avatar: str(ctx.body.avatar, 8) || '🙂', userId: ctx.user ? ctx.user.id : null,
-    score: 0, streak: 0, answers: [], joinedAt: Date.now(), connected: false, rank: null, prevRank: null,
+    id: uid(6), key: uid(12), name, avatar: str(ctx.body.avatar, 8) || '🙂', color: /^#[0-9a-f]{6}$/i.test(ctx.body.color || '') ? ctx.body.color : '#6d4cff',
+    userId: ctx.user ? ctx.user.id : null, score: 0, streak: 0, answers: [], joinedAt: Date.now(), connected: false, rank: null, prevRank: null,
   };
   g.players.set(p.id, p);
   broadcast(g);
@@ -905,7 +958,7 @@ route('POST', '/api/solo/start', async (req, res, ctx) => {
     questions = playable(quiz); title = quiz.title; emoji = quiz.emoji; quizId = quiz.id;
   }
   const a = {
-    id: uid(16), questions, title, emoji, challengeCode: code, quizId, name, avatar: str(ctx.body.avatar, 8) || '🙂',
+    id: uid(16), questions, title, emoji, challengeCode: code, quizId, name, avatar: str(ctx.body.avatar, 8) || '🙂', color: /^#[0-9a-f]{6}$/i.test(ctx.body.color || '') ? ctx.body.color : '#6d4cff',
     userId: ctx.user ? ctx.user.id : null, qIndex: -1, qStart: 0, score: 0, streak: 0, answers: [], done: false, created: Date.now(),
   };
   attempts.set(a.id, a);
