@@ -51,7 +51,8 @@
   QS.$('#logo').innerHTML = QS.logoHtml;
   const screen = QS.$('#screen');
   let pin = QS.param('pin');
-  let v = null, live = null, lastSig = '', shown = {}, sending = false;
+  let v = null, live = null, lastSig = '', shown = {}, sending = false, offset = 0;
+  const NAMES = { odd: 'Odd one out', faker: 'Faker', mafia: 'Mafia', likely: 'Most likely to', wyr: 'Would you rather', truths: 'Two truths and a lie', bluff: 'Fake answer', number: 'Closest number', charades: 'Charades', draw: 'Draw it' };
   const ROLE = { mafia: 'Mafia', detective: 'Detective', doctor: 'Doctor', villager: 'Villager' };
   const roleIs = (r) => (r === 'mafia' ? 'Mafia' : r === 'villager' ? 'a Villager' : 'the ' + ROLE[r]);
   const ROLE_TEXT = {
@@ -116,21 +117,24 @@
         screen.innerHTML = `<div class="centered"><div><h2>${d.phase === 'kicked' ? 'You were removed from the room' : esc(d.message || 'The room has closed')}</h2><a class="btn spark" href="/party-play.html">Join another room</a></div></div>`;
         return;
       }
-      v = d; render();
+      v = d; offset = d.serverNow - Date.now(); render();
     }, { onError: (msg, status) => { if (status === 403) { live.stop(); sessionStorage.removeItem('qs_party_' + pin); askName('Please join again.'); } } });
   }
 
-  async function tap(target) {
-    if (sending) return;
+  async function tap(target, extra) {
+    if (sending) return false;
     sending = true;
     const s = stored();
+    let ok = false;
     try {
-      await QS.api('POST', `/api/party/${pin}/act`, { playerId: s.playerId, key: s.key, step: v.step, target });
+      await QS.api('POST', `/api/party/${pin}/act`, Object.assign({ playerId: s.playerId, key: s.key, step: v.step, target }, extra || {}));
+      ok = true;
       QS.beep(660, 0.06, 'triangle', 0.08);
       if (navigator.vibrate) try { navigator.vibrate(20); } catch (e) { /* */ }
     } catch (e) { QS.toast(e.message, true); }
     sending = false;
     live.refresh();
+    return ok;
   }
 
   /* ---------- screens ---------- */
@@ -143,12 +147,13 @@
     if (QS.$('#peek')) QS.$('#peek').onclick = () => QS.toast('You are ' + roleIs(m.myRole) + (m.alive ? '' : ' (out)'));
     const ti = QS.$('#top-info');
     ti.classList.toggle('hidden', v.phase === 'lobby');
-    ti.textContent = v.game === 'mafia' ? (m ? `Day ${m.day}` : 'Mafia') : `Round ${v.round}`;
+    ti.textContent = v.game === 'mafia' ? (m ? `Day ${m.day}` : 'Mafia') : (NAMES[v.game] || '');
   }
 
   function render() {
     // redraw only when something that matters on this phone changed
-    const sig = JSON.stringify([v.phase, v.step, v.myAct, v.players.map((p) => [p.id, p.alive, p.score]), v.mafia && v.mafia.partnerPicks, v.game, v.me]);
+    const cur = v.cur ? Object.assign({}, v.cur, { drawing: 0, right: 0, guesses: 0 }) : null;
+    const sig = JSON.stringify([v.phase, v.step, v.myAct, v.players.map((p) => [p.id, p.alive, p.score]), v.mafia && v.mafia.partnerPicks, v.game, v.me, cur]);
     bar();
     if (sig === lastSig) return;
     lastSig = sig;
@@ -160,7 +165,7 @@
     screen.innerHTML = `<div class="centered"><div>
       ${QS.figure(v.me.avatar, 150, { bg: false })}
       <h1 style="margin:14px 0 4px">You're in, ${esc(v.me.name)}</h1>
-      <p style="opacity:.85;margin:0">Next game: <b>${v.game === 'mafia' ? 'Mafia' : 'Odd one out'}</b><br>${v.players.length} player${v.players.length === 1 ? '' : 's'} so far. The host starts the game.</p>
+      <p style="opacity:.85;margin:0">Next game: <b>${NAMES[v.game] || ''}</b><br>${v.players.length} player${v.players.length === 1 ? '' : 's'} so far. The host starts the game.</p>
     </div></div>`;
   };
 
@@ -189,6 +194,13 @@
   /* ---------- Odd one out ---------- */
   PH['odd-word'] = function () {
     const o = v.odd, first = byId(o.firstAsker);
+    if (v.game === 'faker') {
+      const b = secretCard(o.isOdd ? 'odd' : '', o.isOdd
+        ? '<p class="lbl">Your task</p><p class="big">You\'re the faker</p><p style="margin:0">Everyone else got a task. When the countdown says go, watch them and copy what they do. Don\'t get caught!</p>'
+        : `<p class="lbl">Your task</p><p class="big" style="font-size:1.6rem">${esc(o.word)}</p><p style="margin:0">One player doesn't know the task and is faking it. Do it when the big screen says go.</p>`);
+      b.innerHTML = '<div class="info">When everyone has read it, the big screen counts down 3, 2, 1. Everyone does the task at the same moment. Then talk it over: who was faking?</div>';
+      return;
+    }
     const below = secretCard(o.isOdd ? 'odd' : '', o.isOdd
       ? `<p class="lbl">Category: ${esc(o.category)}</p><p class="big">You're the odd one out</p><p style="margin:0">You don't know the word. Listen, blend in, and work out what it is.</p>`
       : `<p class="lbl">Category: ${esc(o.category)}</p><p class="big">${esc(o.word)}</p><p style="margin:0">One player doesn't know this word. Find them, but don't make it too easy.</p>`);
@@ -197,7 +209,7 @@
 
   PH['odd-vote'] = function () {
     const others = v.players.filter((p) => p.id !== v.me.id);
-    screen.innerHTML = `<h2 class="h">Who is the odd one out?</h2><p class="note">${v.myAct ? 'Vote saved. You can change it until everyone has voted.' : 'Tap a player.'}</p>${pickList(others)}`;
+    screen.innerHTML = `<h2 class="h">${v.game === 'faker' ? 'Who was faking?' : 'Who is the odd one out?'}</h2><p class="note">${v.myAct ? 'Vote saved. You can change it until everyone has voted.' : 'Tap a player.'}</p>${pickList(others)}`;
     wirePicks();
   };
 
@@ -217,7 +229,7 @@
   PH['odd-end'] = function () {
     const o = v.odd, got = (o.points || {})[v.me.id] || 0;
     const won = o.isOdd ? (!o.caught || o.guessedRight) : (o.caught && !o.guessedRight);
-    screen.innerHTML = look(won ? 'You win the round!' : 'Not this time', `The word was <b>${esc(o.word)}</b>.<br>${got ? `+${got} point${got === 1 ? '' : 's'} this round.` : 'No points this round.'}`, won ? 'cheer' : '');
+    screen.innerHTML = look(won ? 'You win the round!' : 'Not this time', `The ${v.game === 'faker' ? 'task' : 'word'} was <b>${esc(o.word)}</b>.<br>${got ? `+${got} point${got === 1 ? '' : 's'} this round.` : 'No points this round.'}`, won ? 'cheer' : '');
     if (won) { QS.sfx.win(); QS.confetti(60); }
   };
 
@@ -283,6 +295,206 @@
     screen.innerHTML = look(won ? 'You win!' : 'You lose', `${m.winner === 'mafia' ? 'The Mafia took the town.' : 'The village found every Mafia member.'}<br>You were ${roleIs(m.myRole)}.`, won ? 'cheer' : '');
     if (won) { QS.sfx.win(); QS.confetti(80); if (navigator.vibrate) try { navigator.vibrate([100, 60, 200]); } catch (e) { /* */ } }
   };
+
+
+  /* ---------- shared bits for the newer games ---------- */
+  const C = () => v.cur || {};
+  const myPts = () => ((C().points || (C().results || {}).points || {})[v.me.id]) || 0;
+  const ptsLine = () => (myPts() ? `+${myPts()} point${myPts() === 1 ? '' : 's'} this round.` : 'No points this round.');
+  const blank = (q) => esc(q).replace('___', '<span style="display:inline-block;border-bottom:3px solid var(--spark);width:2.2em"></span>');
+  const myPlace = () => { const s = v.players.slice().sort((a, b) => b.score - a.score); return s.findIndex((p) => p.id === v.me.id) + 1; };
+  const finalLook = () => { const n = myPlace(); screen.innerHTML = look(n === 1 ? 'You won!' : `You came ${ord(n)}`, `${QS.num(v.me.score)} points. Watch the big screen.`, n === 1 ? 'cheer' : ''); if (n === 1) { QS.sfx.win(); QS.confetti(80); } };
+  /** A one-line answer box. After sending, it shows the answer with a way to change it. */
+  function textForm(head, opts) {
+    const sent = v.myAct && (opts.sent(v.myAct));
+    if (sent != null && !editing[v.step]) {
+      screen.innerHTML = `${head}<div class="info center"><p style="margin:0 0 4px;opacity:.8">${opts.sentLabel}</p><p style="margin:0;font-size:1.4rem;font-weight:800">${esc(String(sent))}</p></div>
+        <p class="note">Waiting for the others…</p><button class="btn on-dark" id="edit" type="button">Change it</button>`;
+      QS.$('#edit').onclick = () => { editing[v.step] = true; lastSig = ''; render(); };
+      return;
+    }
+    screen.innerHTML = `${head}<form id="tf" autocomplete="off" style="display:flex;flex-direction:column;gap:10px">
+      <input class="input" id="tx" maxlength="${opts.max || 40}" ${opts.numeric ? 'inputmode="decimal"' : ''} placeholder="${esc(opts.placeholder)}" aria-label="${esc(opts.placeholder)}" value="${sent != null ? esc(String(sent)) : ''}" style="font-size:1.2rem">
+      <button class="btn block lg spark">${opts.button}</button></form>`;
+    const tx = QS.$('#tx'); tx.focus();
+    QS.$('#tf').onsubmit = async (e) => {
+      e.preventDefault();
+      const val = tx.value.trim();
+      if (!val) return;
+      if (await tap(null, { text: val })) { editing[v.step] = false; lastSig = ''; }
+    };
+  }
+  const editing = {};
+
+  /* ---------- Most likely to ---------- */
+  PH['likely-q'] = function () {
+    screen.innerHTML = `<h2 class="h">${esc(C().prompt)}</h2><p class="note">${v.myAct ? 'Vote saved. You can change it until everyone has voted.' : 'Tap a player. You can pick yourself.'}</p>${pickList(v.players)}`;
+    wirePicks();
+  };
+  PH['likely-reveal'] = function () {
+    const top = (C().top || []).map(byId).filter(Boolean);
+    const me = top.some((p) => p.id === v.me.id);
+    screen.innerHTML = look(me ? 'The group picked you!' : top.length ? `The group picked ${top.map((p) => esc(p.name)).join(' and ')}` : 'Results', ptsLine(), me ? 'cheer' : '');
+  };
+
+  /* ---------- Would you rather ---------- */
+  PH['wyr-q'] = function () {
+    const c = C(), mine = v.myAct && v.myAct.target;
+    screen.innerHTML = `<h2 class="h">Would you rather…</h2><p class="note">${mine ? 'Saved. You can change it until everyone has picked.' : 'Tap one.'}</p>
+      <button class="pg-side a ${mine === 'a' ? 'win' : ''}" data-t="a" type="button" style="border:0;font:inherit;color:#fff;font-weight:800;font-size:1.3rem;min-height:140px">${esc(c.a)}</button>
+      <p class="pg-or center" style="margin:0">or</p>
+      <button class="pg-side b ${mine === 'b' ? 'win' : ''}" data-t="b" type="button" style="border:0;font:inherit;color:#fff;font-weight:800;font-size:1.3rem;min-height:140px">${esc(c.b)}</button>`;
+    wirePicks();
+  };
+  PH['wyr-reveal'] = function () {
+    const c = C(), A = c.votes.a, B = c.votes.b;
+    const side = A.includes(v.me.id) ? 'a' : B.includes(v.me.id) ? 'b' : null;
+    const mine = side === 'a' ? A.length : side === 'b' ? B.length : 0, other = side === 'a' ? B.length : A.length;
+    const t = !side ? 'You didn\'t pick' : mine > other ? 'You\'re with the majority' : mine === other ? 'A perfect split' : 'You\'re in the minority';
+    screen.innerHTML = look(t, ptsLine(), myPts() ? 'cheer' : '');
+  };
+
+  /* ---------- Fake answer ---------- */
+  PH['bluff-write'] = function () {
+    textForm(`<h2 class="h" style="font-size:1.35rem">${blank(C().q)}</h2><p class="note">Write a fake answer that sounds real. If others pick it, you score.</p>`,
+      { sent: (a) => a.text, sentLabel: 'Your fake answer', placeholder: 'Your fake answer', button: 'Send my fake answer' });
+  };
+  PH['bluff-vote'] = function () {
+    const c = C(), mine = v.myAct && v.myAct.target;
+    const list = (c.choices || []).filter((x) => x.id !== c.mine);
+    screen.innerHTML = `<h2 class="h" style="font-size:1.35rem">${blank(c.q)}</h2><p class="note">${mine ? 'Saved. You can change it.' : 'Which one is real? Your own answer is not here.'}</p>
+      <div class="picks" style="grid-template-columns:1fr">${list.map((x) => `<button class="pick word ${mine === x.id ? 'on' : ''}" data-t="${x.id}" type="button">${esc(x.text)}</button>`).join('')}</div>`;
+    wirePicks();
+  };
+  PH['bluff-reveal'] = function () {
+    screen.innerHTML = look('The real answer is…', `Watch the big screen. ${ptsLine()}`, myPts() ? 'cheer' : '');
+  };
+
+  /* ---------- Closest number ---------- */
+  PH['num-q'] = function () {
+    const c = C();
+    textForm(`<h2 class="h" style="font-size:1.35rem">${esc(c.q)}</h2><p class="note">Type a number${c.unit ? ` (${esc(c.unit)})` : ''}. Closest wins.</p>`,
+      { sent: (a) => (a.num != null ? QS.num(a.num) : null), sentLabel: 'Your guess', placeholder: 'Your guess', button: 'Lock in my guess', numeric: true, max: 14 });
+  };
+  PH['num-reveal'] = function () {
+    const c = C(), r = (c.results || []).find((x) => x.pid === v.me.id);
+    screen.innerHTML = look(`It's ${QS.num(c.answer)}${c.unit ? ' ' + esc(c.unit) : ''}`, `${r ? `You said ${QS.num(r.num)}, ${ord(r.rank)} closest.` : 'You didn\'t guess.'}<br>${ptsLine()}`, myPts() ? 'cheer' : '');
+  };
+
+  /* ---------- Two truths and a lie ---------- */
+  PH['tt-write'] = function () {
+    const a = v.myAct;
+    if (a && a.texts && !editing[v.step]) {
+      screen.innerHTML = `<h2 class="h">All set</h2><div class="info">${a.texts.map((t, i) => `<p style="margin:4px 0">${i === Number(a.target) ? '<b class="yes">Lie:</b>' : '<b class="no">True:</b>'} ${esc(t)}</p>`).join('')}</div>
+        <p class="note">Waiting for the others…</p><button class="btn on-dark" id="edit" type="button">Change them</button>`;
+      QS.$('#edit').onclick = () => { editing[v.step] = true; lastSig = ''; render(); };
+      return;
+    }
+    const old = (a && a.texts) || ['', '', ''], lie = a ? Number(a.target) : 2;
+    screen.innerHTML = `<h2 class="h">Two truths and a lie</h2><p class="note">Write three things about yourself. Two true, one made up. Then pick which one is the lie.</p>
+      <form id="tf" autocomplete="off" style="display:flex;flex-direction:column;gap:10px">
+        ${[0, 1, 2].map((i) => `<div class="info" style="display:flex;flex-direction:column;gap:6px"><input class="input" id="t${i}" maxlength="90" placeholder="Thing ${i + 1}" aria-label="Thing ${i + 1}" value="${esc(old[i])}">
+          <label style="font-weight:700;display:flex;gap:8px;align-items:center"><input type="radio" name="lie" value="${i}" ${i === lie ? 'checked' : ''}> This one is the lie</label></div>`).join('')}
+        <button class="btn block lg spark">Send</button></form>`;
+    QS.$('#tf').onsubmit = async (e) => {
+      e.preventDefault();
+      const texts = [0, 1, 2].map((i) => QS.$('#t' + i).value.trim());
+      if (texts.some((t) => !t)) return QS.toast('Write all three.', true);
+      const l = (QS.$('input[name=lie]:checked') || {}).value;
+      if (await tap(l, { texts })) { editing[v.step] = false; lastSig = ''; }
+    };
+  };
+  PH['tt-vote'] = function () {
+    const c = C(), a = byId(c.author);
+    if (c.isAuthor) { screen.innerHTML = look('These are yours', 'Keep a straight face while they guess!', 'wave'); return; }
+    const mine = v.myAct && v.myAct.target;
+    screen.innerHTML = `<h2 class="h">Which one is ${esc(a ? a.name : '')}'s lie?</h2><p class="note">${mine ? 'Saved. You can change it.' : 'Tap the lie.'}</p>
+      <div class="picks" style="grid-template-columns:1fr">${(c.texts || []).map((t, i) => `<button class="pick word ${mine === String(i) ? 'on' : ''}" data-t="${i}" type="button" style="text-align:left">${i + 1}. ${esc(t)}</button>`).join('')}</div>`;
+    wirePicks();
+  };
+  PH['tt-reveal'] = function () {
+    const c = C();
+    if (c.isAuthor) { screen.innerHTML = look(myPts() ? `You fooled ${myPts()}!` : 'Nobody was fooled', 'Watch the big screen.', myPts() ? 'cheer' : ''); return; }
+    screen.innerHTML = look(myPts() ? 'You spotted the lie!' : 'Fooled!', `The lie was: <b>${esc((c.texts || [])[c.lie] || '')}</b>`, myPts() ? 'cheer' : '');
+  };
+  PH['tt-end'] = finalLook;
+
+  /* ---------- Charades ---------- */
+  PH['char-turn'] = function () {
+    const c = C(), a = byId(c.actor);
+    if (v.me.id !== c.actor) { screen.innerHTML = look(`${esc(a ? a.name : '')} is acting`, 'Shout out your guesses!', 'wave'); return; }
+    screen.innerHTML = `<div class="secret"><p class="lbl">Act this out, no talking</p><p class="big">${esc(c.word)}</p></div>
+      <p class="note">When someone gets it, tap who:</p>
+      <div class="picks">${v.players.filter((p) => p.id !== v.me.id).map((p) => `<button class="pick" data-g="${p.id}" type="button">${QS.figure(p.avatar, 56, { bg: false })}<span class="nm">${esc(p.name)}</span></button>`).join('')}</div>
+      <button class="btn on-dark block" id="skip" type="button">Skip this word</button>
+      <p class="note">${c.done.filter((d) => d.got).length} guessed so far</p>`;
+    QS.$$('[data-g]').forEach((b) => { b.onclick = () => tap('got:' + b.dataset.g); });
+    QS.$('#skip').onclick = () => tap('skip');
+  };
+  PH['char-reveal'] = function () {
+    const c = C(), got = c.done.filter((d) => d.got && d.by === v.me.id).length;
+    screen.innerHTML = look('Time!', c.actor === v.me.id ? `You acted out ${c.done.filter((d) => d.got).length} word(s). Watch the big screen.` : got ? `You guessed ${got}!` : 'Watch the big screen.');
+  };
+  PH['char-end'] = finalLook;
+
+  /* ---------- Draw it ---------- */
+  let pad = null;
+  function drawPad() {
+    const c = C();
+    if (!pad || pad.step !== v.step) pad = { step: v.step, strokes: [], color: 0, width: 2, dirty: false };
+    screen.innerHTML = `<div class="secret" style="padding:10px 14px"><p class="lbl">Draw this, no letters or numbers</p><p class="big" style="font-size:1.9rem;margin:2px 0">${esc(c.word)}</p></div>
+      <canvas class="pg-board" id="pad" aria-label="Drawing board"></canvas>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center">${QS.PALETTE.map((col, i) => `<button type="button" data-col="${i}" aria-label="${i === 7 ? 'Eraser' : 'Colour ' + (i + 1)}" style="width:34px;height:34px;border-radius:50%;background:${col};border:3px solid ${i === pad.color ? 'var(--spark)' : 'rgba(255,255,255,.3)'};cursor:pointer">${i === 7 ? '⌫' : ''}</button>`).join('')}</div>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">${[1, 2, 3, 4].map((w) => `<button type="button" class="btn sm ${w === pad.width ? 'spark' : 'on-dark'}" data-w="${w}">${['', 'Thin', 'Medium', 'Thick', 'Huge'][w]}</button>`).join('')}
+        <button type="button" class="btn sm on-dark" id="undo">Undo</button><button type="button" class="btn sm on-dark" id="clear">Clear</button></div>
+      <p class="note"><span id="left"></span></p>`;
+    const cv = QS.$('#pad');
+    const repaint = () => QS.paint(cv, pad.strokes);
+    repaint();
+    const pt = (e) => { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) * 1000 / r.width), Math.round((e.clientY - r.top) * 1000 / r.width)]; };
+    let cur = null;
+    cv.onpointerdown = (e) => { e.preventDefault(); cv.setPointerCapture(e.pointerId); cur = { c: pad.color, w: pad.color === 7 ? 4 : pad.width, p: pt(e) }; pad.strokes.push(cur); pad.dirty = true; repaint(); };
+    cv.onpointermove = (e) => {
+      if (!cur) return;
+      const [x, y] = pt(e), p = cur.p;
+      if (Math.abs(x - p[p.length - 2]) + Math.abs(y - p[p.length - 1]) < 5) return;
+      p.push(x, y); pad.dirty = true; repaint();
+    };
+    cv.onpointerup = cv.onpointercancel = () => { cur = null; };
+    QS.$$('[data-col]').forEach((b) => { b.onclick = () => { pad.color = Number(b.dataset.col); drawPad(); }; });
+    QS.$$('[data-w]').forEach((b) => { b.onclick = () => { pad.width = Number(b.dataset.w); drawPad(); }; });
+    QS.$('#undo').onclick = () => { pad.strokes.pop(); pad.dirty = true; repaint(); };
+    QS.$('#clear').onclick = () => { pad.strokes = []; pad.dirty = true; repaint(); };
+  }
+  // the drawer's phone sends the drawing to the big screen a couple of times a second
+  setInterval(async () => {
+    if (!pad || !pad.dirty || !v || v.phase !== 'draw-turn' || pad.step !== v.step || pad.sending) return;
+    pad.dirty = false; pad.sending = true;
+    const s = stored();
+    try { await QS.api('POST', `/api/party/${pin}/draw`, { playerId: s.playerId, key: s.key, strokes: pad.strokes }); } catch (e) { /* the turn may have ended */ }
+    pad.sending = false;
+  }, 450);
+  setInterval(() => {
+    const el = QS.$('#left');
+    if (!el || !v || !v.talkEnds) return;
+    const left = Math.max(0, Math.ceil((v.talkEnds - (Date.now() + offset)) / 1000));
+    el.textContent = left + ' seconds left';
+  }, 500);
+  PH['draw-turn'] = function () {
+    const c = C();
+    if (c.isDrawer) return drawPad();
+    const lg = c.lastGuess;
+    if (lg && lg.correct) { screen.innerHTML = look('You got it!', `It's <b>${esc(c.word)}</b>. Shh, don't tell the others.`, 'cheer'); QS.sfx.good(); return; }
+    const d = byId(c.drawer);
+    textForm(`<h2 class="h">What is ${esc(d ? d.name : '')} drawing?</h2><p class="note">Look at the big screen. ${esc(c.hint)}</p>${lg ? `<p class="note"><b class="yes" style="color:#ff8a8a">${esc(lg.text)}</b> is not it. Try again!</p>` : ''}`,
+      { sent: () => null, sentLabel: '', placeholder: 'Your guess', button: 'Guess', max: 40 });
+    editing[v.step] = true;
+  };
+  PH['draw-reveal'] = function () {
+    const c = C();
+    screen.innerHTML = look(`It was ${esc(c.word || '')}`, ptsLine(), myPts() ? 'cheer' : '');
+  };
+  PH['draw-end'] = finalLook;
 
   if (!pin) askPin();
   else if (stored()) connect();

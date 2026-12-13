@@ -30,6 +30,7 @@
   .settings { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   .settings label { font-weight: 700; font-size: .92rem; display: flex; gap: 8px; align-items: center; }
   .settings select { padding: 8px 10px; min-height: 0; width: auto; }
+  .openbar { position: sticky; bottom: 0; padding: 16px 0; margin-top: 10px; background: linear-gradient(transparent, var(--night, #0e1828) 30%); }
   .scores { max-width: 640px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
 </style>
 </head>
@@ -56,9 +57,19 @@
   paintMute();
 
   const GAMES = {
-    odd: { name: 'Odd one out', players: '3 to 16 players', text: 'Everyone gets the same secret word, except one player who does not know it. Take turns asking each other about it without saying it, then vote: who is the odd one out?' },
-    mafia: { name: 'Mafia', players: '4 to 16 players', text: 'Secret Mafia hide among the village, with a detective and a doctor. At night the Mafia choose someone to take. By day everyone talks and votes someone out. The big screen is the narrator.' },
+    odd: { name: 'Odd one out', min: 3, text: 'Everyone gets the same secret word, except one player who does not know it. Take turns asking each other about it without saying it, then vote: who is the odd one out?' },
+    faker: { name: 'Faker', min: 3, text: 'Everyone gets the same task, like "point at the funniest person", except the faker, who has no idea and has to copy the others. Do it all at once, then vote: who was faking?' },
+    mafia: { name: 'Mafia', min: 4, text: 'Secret Mafia hide among the village, with a detective and a doctor. At night the Mafia choose someone to take. By day everyone talks and votes someone out. The big screen is the narrator.' },
+    likely: { name: 'Most likely to', min: 3, text: 'Who is most likely to get lost on a hike? Everyone votes for a player on their phone. Vote with the crowd to score a point.' },
+    wyr: { name: 'Would you rather', min: 2, text: 'Two choices, one tap. See how the group splits, and score when you side with the majority.' },
+    truths: { name: 'Two truths and a lie', min: 3, text: 'Everyone writes two true things and one lie about themselves. Then the group guesses each player\'s lie. Fool them to score.' },
+    bluff: { name: 'Fake answer', min: 3, text: 'A strange but true fact with a blank. Everyone writes a fake answer to fool the others, then tries to pick the real one.' },
+    number: { name: 'Closest number', min: 2, text: 'A question with a number for an answer. Everyone types a guess, and the three closest score.' },
+    charades: { name: 'Charades', min: 3, text: 'One player acts out the word on their phone, without talking. Everyone shouts guesses, and the actor taps who got it.' },
+    draw: { name: 'Draw it', min: 3, text: 'One player draws on their phone and the drawing appears live on the big screen. Everyone else types guesses. Faster guesses score more.' },
   };
+  const GROUPS = [['Secret roles', ['odd', 'faker', 'mafia']], ['Get to know each other', ['likely', 'wyr', 'truths']], ['Quick thinking', ['bluff', 'number']], ['Act it out', ['charades', 'draw']]];
+  const range = (g) => `${GAMES[g].min} to 16 players`;
   const ROLE = { mafia: 'Mafia', detective: 'Detective', doctor: 'Doctor', villager: 'Villager' };
   const roleIs = (r) => (r === 'mafia' ? 'Mafia' : r === 'villager' ? 'a Villager' : 'the ' + ROLE[r]);
 
@@ -70,15 +81,15 @@
   async function setup() {
     const { user } = await QS.me();
     if (!user) { screen.innerHTML = `<div class="stage"><div class="grow center"><h1>Log in to open a party room</h1><p><a class="btn spark" href="/login.html?next=/party.html">Log in</a></p></div></div>`; return; }
-    let pick = QS.param('game') === 'mafia' ? 'mafia' : 'odd';
+    let pick = GAMES[QS.param('game')] ? QS.param('game') : 'odd';
     const paint = () => {
       screen.innerHTML = `<div class="stage"><div class="setup">
         <h1 class="pg-title" style="margin:10px 0 6px">Party games</h1>
-        <p class="pg-sub" style="margin-bottom:24px">No questions, just secrets. The big screen runs the game, and everyone plays on their own phone.</p>
-        <div class="pg-games">${Object.entries(GAMES).map(([k, g]) => `<button class="card pg-game ${k === pick ? 'on' : ''}" data-g="${k}" type="button"><h3>${g.name}</h3><p class="small muted" style="margin:0 0 8px">${g.players}</p><p style="margin:0">${g.text}</p></button>`).join('')}</div>
-        <div class="row" style="justify-content:center;margin-top:24px"><a class="btn lg on-dark" href="/dashboard.html">Back to dashboard</a><button class="btn lg spark" id="open">Open a room for ${GAMES[pick].name}</button></div>
+        <p class="pg-sub" style="margin-bottom:8px">Ten games for a group in one room. The big screen runs the game, and everyone plays on their own phone. You can switch games any time from the lobby.</p>
+        <div class="pg-hub">${GROUPS.map(([title, list]) => `<h2>${title}</h2><div class="pg-games">${list.map((k) => `<button class="card pg-game ${k === pick ? 'on' : ''}" data-g="${k}" type="button"><h3>${GAMES[k].name}</h3><p class="small muted" style="margin:0 0 8px">${range(k)}</p><p style="margin:0">${GAMES[k].text}</p></button>`).join('')}</div>`).join('')}</div>
+        <div class="row openbar" style="justify-content:center"><a class="btn lg on-dark" href="/dashboard.html">Back to dashboard</a><button class="btn lg spark" id="open">Open a room for ${GAMES[pick].name}</button></div>
       </div></div>`;
-      QS.$$('[data-g]').forEach((b) => { b.onclick = () => { pick = b.dataset.g; paint(); }; });
+      QS.$$('[data-g]').forEach((b) => { b.onclick = () => { const y = window.scrollY; pick = b.dataset.g; paint(); window.scrollTo(0, y); }; });
       QS.$('#open').onclick = async () => {
         try {
           const r = await QS.api('POST', '/api/party', { game: pick });
@@ -153,7 +164,7 @@
   PH.lobby = function () {
     const joinUrl = `${location.origin}/party-play.html?pin=${v.pin}`;
     const g = GAMES[v.game];
-    const min = v.game === 'mafia' ? 4 : 3;
+    const min = g.min;
     const n = v.players.length;
     if (n > lastCount) QS.sfx.join();
     lastCount = n;
@@ -167,16 +178,16 @@
         <div class="center"><div class="step">or scan</div><button class="qr" id="qr" title="Show bigger" aria-label="Show the QR code bigger">${QS_QR.svg(joinUrl, { label: 'QR code to join' })}</button></div>
       </div>
       <div class="bar">
-        <div class="pg-seg" role="group" aria-label="Game">${Object.entries(GAMES).map(([k, x]) => `<button type="button" data-game="${k}" class="${k === v.game ? 'on' : ''}">${x.name}</button>`).join('')}</div>
+        <div class="pg-chips" role="group" aria-label="Game">${Object.entries(GAMES).map(([k, x]) => `<button type="button" data-game="${k}" class="${k === v.game ? 'on' : ''}" aria-pressed="${k === v.game}">${x.name}</button>`).join('')}</div>
         <div class="settings">
-          ${v.game === 'odd' ? `<label>Words <select class="input" id="cat"><option value="">Mixed</option>${cats.map((c) => `<option ${c === v.settings.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>` : `<label><input type="checkbox" id="reveal" ${v.settings.revealRoles ? 'checked' : ''}> Show roles when players are out</label>`}
-          <label>Talk time <select class="input" id="talk">${[60, 120, 180, 240, 300].map((s) => `<option value="${s}" ${s === v.settings.talkSecs ? 'selected' : ''}>${s / 60} min</option>`).join('')}</select></label>
+          ${v.game === 'odd' ? `<label>Words <select class="input" id="cat"><option value="">Mixed</option>${cats.map((c) => `<option ${c === v.settings.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>` : v.game === 'mafia' ? `<label><input type="checkbox" id="reveal" ${v.settings.revealRoles ? 'checked' : ''}> Show roles when players are out</label>` : ''}
+          ${['odd', 'faker', 'mafia'].includes(v.game) ? `<label>Talk time <select class="input" id="talk">${[60, 120, 180, 240, 300].map((s) => `<option value="${s}" ${s === v.settings.talkSecs ? 'selected' : ''}>${s / 60} min</option>`).join('')}</select></label>` : ''}
         </div>
       </div>
       <p class="rules">${g.text}</p>
       <div class="pg-people" id="people">${v.players.map((p) => `<button class="lobby-p" data-pid="${p.id}" data-name="${esc(p.name)}" title="Remove ${esc(p.name)}">${person(p, { extra: hadScores ? `<span class="score-chip">${QS.num(p.score)} pts</span>` : '' })}</button>`).join('') || '<p class="center" style="opacity:.7">Waiting for players to join…</p>'}</div>
       <div class="bar">
-        <div class="chip">${n} player${n === 1 ? '' : 's'} · ${g.players}</div>
+        <div class="chip">${n} player${n === 1 ? '' : 's'} · ${range(v.game)}</div>
         <div class="controls">
           ${hadScores ? '<button class="btn on-dark sm" id="reset">Reset scores</button>' : ''}
           <button class="btn on-dark sm" id="lock">${v.locked ? 'Locked' : 'Open to join'}</button>
@@ -188,7 +199,7 @@
     QS.$$('[data-game]').forEach((b) => { b.onclick = () => act('game', { game: b.dataset.game }); });
     if (QS.$('#cat')) QS.$('#cat').onchange = (e) => act('settings', { category: e.target.value });
     if (QS.$('#reveal')) QS.$('#reveal').onchange = (e) => act('settings', { revealRoles: e.target.checked });
-    QS.$('#talk').onchange = (e) => act('settings', { talkSecs: Number(e.target.value) });
+    if (QS.$('#talk')) QS.$('#talk').onchange = (e) => act('settings', { talkSecs: Number(e.target.value) });
     QS.$('#lock').onclick = () => act('lock', { locked: !v.locked });
     if (QS.$('#reset')) QS.$('#reset').onclick = () => act('resetScores');
     QS.$('#start').onclick = () => { QS.sfx.go(); act('start'); };
@@ -205,6 +216,27 @@
   PH['odd-word'] = function (fresh) {
     if (!fresh) return;
     const first = byId(v.odd.firstAsker);
+    if (v.game === 'faker') {
+      screen.innerHTML = `<div class="stage"><div class="grow">
+        <div><p class="center chip" style="display:table;margin:0 auto 12px">Round ${v.round} · Faker</p>
+        <h1 class="pg-title">Read your task in secret</h1>
+        <p class="pg-sub">Everyone has the same task, except the faker, who has to blend in. When everyone has read it, count down and all do it at the same moment. Then talk: who was faking?</p></div>
+        <div class="center" id="cd"><button class="btn lg spark" id="count">Count down 3, 2, 1</button></div>
+        <div class="pg-clock" id="clock"></div>
+      </div>
+      <div class="controls"><button class="btn on-dark" id="more">+1 minute</button><button class="btn lg spark" id="go">Vote now</button></div></div>`;
+      const countDown = () => {
+        const cd = QS.$('#cd');
+        [3, 2, 1].forEach((n, i) => setTimeout(() => { cd.innerHTML = `<div class="pg-count">${n}</div>`; QS.sfx.tick(); }, i * 900));
+        setTimeout(() => { cd.innerHTML = '<div class="pg-count">Go!</div>'; QS.sfx.go(); }, 2700);
+        setTimeout(() => { cd.innerHTML = '<button class="btn lg on-dark" id="count2">Count down again</button>'; QS.$('#count2').onclick = countDown; }, 5200);
+      };
+      QS.$('#count').onclick = countDown;
+      clock('#clock');
+      QS.$('#more').onclick = () => act('talkMore');
+      QS.$('#go').onclick = next;
+      return;
+    }
     screen.innerHTML = `<div class="stage"><div class="grow">
       <div><p class="center chip" style="display:table;margin:0 auto 12px">Round ${v.round} · ${esc(v.odd.category)}</p>
       <h1 class="pg-title">Check your phone and keep it secret</h1>
@@ -220,7 +252,7 @@
 
   PH['odd-vote'] = function (fresh) {
     screen.innerHTML = `<div class="stage"><div class="grow">
-      <h1 class="pg-title">Who is the odd one out?</h1>
+      <h1 class="pg-title">${v.game === 'faker' ? 'Who was faking?' : 'Who is the odd one out?'}</h1>
       <p class="pg-sub">Vote on your phone. ${v.needCount - v.waitingFor} of ${v.needCount} have voted.</p>
       ${doneGrid()}
     </div><div class="controls"><button class="btn lg on-dark" id="go">Show the votes now</button></div></div>`;
@@ -244,15 +276,15 @@
       <h1 class="pg-title">The votes are in</h1>
       ${voteGrid(o.tally, { hot: o.accused })}
       <p class="pg-sub" style="font-weight:800;font-size:1.4rem">${acc ? `Most votes: ${esc(acc.name)}` : 'A tie. Nobody has the most votes.'}</p>
-    </div><div class="controls hidden" id="ctl"><button class="btn lg spark" id="go">${o.caught ? 'Let them guess the word' : 'Show the word'}</button></div></div>`;
+    </div><div class="controls hidden" id="ctl"><button class="btn lg spark" id="go">${v.game === 'faker' ? 'Show the task' : o.caught ? 'Let them guess the word' : 'Show the word'}</button></div></div>`;
     QS.$('#go').onclick = next;
     const steps = [
-      [3500, () => { QS.$('#rv').innerHTML = `<div class="center"><div class="rv-tease" style="font-size:clamp(2rem,5vw,3.4rem);font-weight:800">The odd one out was<span class="rv-dots"></span></div></div>`; QS.sfx.drum(2600); }],
+      [3500, () => { QS.$('#rv').innerHTML = `<div class="center"><div class="rv-tease" style="font-size:clamp(2rem,5vw,3.4rem);font-weight:800">The ${v.game === 'faker' ? 'faker' : 'odd one out'} was<span class="rv-dots"></span></div></div>`; QS.sfx.drum(2600); }],
       [6300, () => {
         QS.$('#rv').innerHTML = `<div class="center rv-step" style="animation:rv-in .6s both">
           ${person(odd, { size: 230, mode: o.caught ? '' : 'cheer', noName: true })}
           <h1 class="pg-title" style="margin-top:8px">${esc(odd.name)}</h1>
-          <p class="pg-sub" style="font-size:1.5rem;font-weight:800">${o.caught ? 'Caught! But they still have one chance…' : 'Got away with it!'}</p></div>`;
+          <p class="pg-sub" style="font-size:1.5rem;font-weight:800">${o.caught ? (v.game === 'faker' ? 'Caught!' : 'Caught! But they still have one chance…') : 'Got away with it!'}</p></div>`;
         if (o.caught) QS.sfx.good(); else { QS.sfx.bad(); }
         QS.$('#ctl').classList.remove('hidden');
       }],
@@ -275,10 +307,11 @@
     if (!fresh) return;
     const o = v.odd, odd = byId(o.oddId);
     const oddWon = !o.caught || o.guessedRight;
-    const line = !o.caught ? `${esc(odd.name)} was never caught.` : o.guessedRight ? `${esc(odd.name)} guessed it right!` : o.guess ? `${esc(odd.name)} guessed "${esc(o.guess)}". Wrong!` : `${esc(odd.name)} didn't guess in time.`;
+    const fk = v.game === 'faker';
+    const line = fk ? (o.caught ? `The group caught ${esc(odd.name)}.` : `${esc(odd.name)} faked it and got away.`) : !o.caught ? `${esc(odd.name)} was never caught.` : o.guessedRight ? `${esc(odd.name)} guessed it right!` : o.guess ? `${esc(odd.name)} guessed "${esc(o.guess)}". Wrong!` : `${esc(odd.name)} didn't guess in time.`;
     screen.innerHTML = `<div class="stage"><div class="grow">
-      <div class="center"><p style="opacity:.8;font-weight:700;margin:0">The word was</p><div class="pg-word">${esc(o.word)}</div></div>
-      <div class="center">${person(odd, { size: 150, mode: oddWon ? 'cheer' : '', noName: true })}<p style="font-size:1.3rem;font-weight:800;margin:6px 0 0">${line} ${oddWon ? 'The odd one out wins the round.' : 'Everyone else wins the round.'}</p></div>
+      <div class="center"><p style="opacity:.8;font-weight:700;margin:0">The ${fk ? 'task' : 'word'} was</p><div class="pg-word" ${fk ? 'style="font-size:clamp(1.6rem,4vw,2.8rem)"' : ''}>${esc(o.word)}</div></div>
+      <div class="center">${person(odd, { size: 150, mode: oddWon ? 'cheer' : '', noName: true })}<p style="font-size:1.3rem;font-weight:800;margin:6px 0 0">${line} ${oddWon ? `The ${fk ? 'faker' : 'odd one out'} wins the round.` : 'Everyone else wins the round.'}</p></div>
       ${scoreboard(o.points)}
     </div><div class="controls"><button class="btn on-dark" id="lobby">Back to the lobby</button><button class="btn lg spark" id="go">Next round</button></div></div>`;
     QS.$('#go').onclick = next;
@@ -394,6 +427,276 @@
     QS.$('#lobby').onclick = () => act('lobby');
     QS.sfx.fanfare(); QS.confetti(180);
   };
+
+  /* ---------- shared bits for the newer games ---------- */
+  const C = () => v.cur || {};
+  const roundChip = (label) => `<p class="center chip" style="display:table;margin:0 auto 12px">${label}</p>`;
+  const endControls = (nextLabel) => `<div class="controls"><button class="btn on-dark" id="lobby">Back to the lobby</button><button class="btn lg spark" id="go">${nextLabel}</button></div>`;
+  const wireEnd = () => { QS.$('#go').onclick = next; QS.$('#lobby').onclick = () => act('lobby'); };
+  const voted = () => `${v.needCount - v.waitingFor} of ${v.needCount}`;
+  const timed = (at, fn) => { const since = Math.max(0, now() - v.phaseAt); if (at <= since) fn(); else later(at - since, fn); };
+  const blank = (q) => esc(q).replace('___', '<span style="display:inline-block;border-bottom:4px solid var(--spark);width:2.6em;margin:0 .15em"></span>');
+  const finalScores = (title) => {
+    const top = v.scores[0] && byId(v.scores[0].id);
+    screen.innerHTML = `<div class="stage"><div class="grow">
+      <h1 class="pg-title">${title}</h1>
+      ${top ? `<div class="center">${person(top, { size: 170, mode: 'cheer', noName: true })}<p style="font-size:1.4rem;font-weight:800;margin:6px 0 0">${esc(top.name)} leads with ${QS.num(v.scores[0].score)} points</p></div>` : ''}
+      ${scoreboard()}
+    </div>${endControls('Play again')}</div>`;
+    wireEnd(); QS.sfx.fanfare(); QS.confetti(150);
+  };
+  /** A waiting screen while everyone taps on their phone. */
+  const waiting = (head, sub, btn, opts) => {
+    opts = opts || {};
+    screen.innerHTML = `<div class="stage"><div class="grow">
+      ${head}
+      <p class="pg-sub">${sub}</p>
+      ${opts.body || ''}
+      ${opts.grid === false ? '' : doneGrid()}
+      ${opts.clock ? '<div class="pg-clock" id="clock"></div>' : ''}
+    </div><div class="controls">${opts.clock && opts.more ? '<button class="btn on-dark" id="more">+1 minute</button>' : ''}<button class="btn lg on-dark" id="go">${btn}</button></div></div>`;
+    QS.$('#go').onclick = next;
+    if (QS.$('#more')) QS.$('#more').onclick = () => act('talkMore');
+    if (opts.clock) clock('#clock');
+  };
+
+  /* ---------- Most likely to ---------- */
+  PH['likely-q'] = function (fresh) {
+    waiting(`${roundChip('Round ' + v.round + ' · Most likely to')}<h1 class="pg-title">${esc(C().prompt)}</h1>`, `Vote for a player on your phone. ${voted()} have voted.`, 'Show the votes now');
+    if (fresh) QS.sfx.go();
+  };
+  PH['likely-reveal'] = function (fresh) {
+    if (!fresh) return;
+    const c = C(), top = (c.top || []).map(byId).filter(Boolean);
+    const n = top.length ? (c.tally[top[0].id] || []).length : 0;
+    const head = `<h1 class="pg-title" style="font-size:clamp(1.4rem,3vw,2.2rem)">${esc(c.prompt)}</h1>`;
+    screen.innerHTML = `<div class="stage"><div class="grow" id="rv">${head}
+      <div class="center"><div class="rv-tease" style="font-size:clamp(2rem,5vw,3.4rem);font-weight:800">The group says<span class="rv-dots"></span></div></div>
+    </div><div class="controls hidden" id="ctl"><button class="btn on-dark" id="lobby">Back to the lobby</button><button class="btn lg spark" id="go">Next question</button></div></div>`;
+    wireEnd();
+    timed(0, () => QS.sfx.drum(2200));
+    timed(2500, () => {
+      QS.$('#rv').innerHTML = `${head}
+        ${top.length ? `<div class="pg-people rv-step">${top.map((p) => person(p, { size: top.length > 1 ? 150 : 210, mode: 'cheer' })).join('')}</div>
+        <p class="pg-sub" style="font-weight:800;font-size:1.3rem">${n} vote${n === 1 ? '' : 's'}${top.length > 1 ? ' each. A tie!' : ''} · +1 for everyone who voted with the crowd</p>` : '<p class="pg-sub">Nobody voted.</p>'}
+        ${voteGrid(c.tally, {})}`;
+      QS.sfx.good(); QS.confetti(60);
+      QS.$('#ctl').classList.remove('hidden');
+    });
+  };
+
+  /* ---------- Would you rather ---------- */
+  const sides = (c, res) => {
+    const A = res ? c.votes.a.length : 0, B = res ? c.votes.b.length : 0, T = Math.max(1, A + B);
+    const side = (k, text, list, cnt, win) => `<div class="pg-side ${k} ${win ? 'win' : ''}">${res ? `<span class="pct">${Math.round(cnt * 100 / T)}%</span>` : ''}<span>${esc(text)}</span>${res ? `<span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:center">${list.map(byId).filter(Boolean).map((x) => QS.badge(x.avatar, x.color, 30)).join('')}</span>` : ''}</div>`;
+    return `<div class="pg-vs">${side('a', c.a, res ? c.votes.a : [], A, res && A > B)}<span class="pg-or">or</span>${side('b', c.b, res ? c.votes.b : [], B, res && B > A)}</div>`;
+  };
+  PH['wyr-q'] = function (fresh) {
+    waiting(`${roundChip('Round ' + v.round)}<h1 class="pg-title">Would you rather…</h1>`, `Pick one on your phone. ${voted()} have picked.`, 'Show the results now', { body: sides(C(), false) });
+    if (fresh) QS.sfx.go();
+  };
+  PH['wyr-reveal'] = function (fresh) {
+    if (!fresh) return;
+    const c = C(), A = c.votes.a.length, B = c.votes.b.length;
+    screen.innerHTML = `<div class="stage"><div class="grow">
+      <h1 class="pg-title">Would you rather…</h1>
+      ${sides(c, true)}
+      <p class="pg-sub" style="font-weight:800;font-size:1.3rem">${A === B ? 'A perfect split! No points this time.' : '+1 for everyone in the majority'}</p>
+    </div>${endControls('Next question')}</div>`;
+    wireEnd(); QS.sfx.good();
+  };
+
+  /* ---------- Fake answer ---------- */
+  const LET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  PH['bluff-write'] = function (fresh) {
+    waiting(`${roundChip('Round ' + v.round + ' · Fake answer')}<h1 class="pg-title">${blank(C().q)}</h1>`, `Write a fake answer on your phone that could fool everyone. ${voted()} have written one.`, 'Done writing', { clock: true, more: true });
+    if (fresh) QS.sfx.go();
+  };
+  PH['bluff-vote'] = function (fresh) {
+    const c = C();
+    waiting(`<h1 class="pg-title">${blank(c.q)}</h1>`, `Which one is real? Pick it on your phone. ${voted()} have picked.`, 'Show the answer now', {
+      clock: true, grid: false,
+      body: `<div class="pg-cards">${(c.choices || []).map((x, i) => `<div class="pg-card"><span class="lt">${LET[i]}</span><span class="tx">${esc(x.text)}</span></div>`).join('')}</div>`,
+    });
+    if (fresh) QS.sfx.go();
+  };
+  PH['bluff-reveal'] = function (fresh) {
+    if (!fresh) return;
+    const c = C();
+    const card = (x, i, open) => {
+      const pickers = (c.picks[x.id] || []).map(byId).filter(Boolean), by = x.by.map(byId).filter(Boolean);
+      const cls = open ? (x.truth ? 'truth' : 'lie') : '';
+      const tag = open ? (x.truth ? '<span class="tag">The real answer</span>' : `<span class="tag">Fake, by ${by.map((p) => esc(p.name)).join(', ')}</span>`) : '';
+      return `<div class="pg-card ${cls}"><span class="lt">${LET[i]}</span><span class="tx">${esc(x.text)}</span><span class="who">${pickers.map((p) => QS.badge(p.avatar, p.color, 28)).join('')}</span>${tag}</div>`;
+    };
+    const paint = (stage) => { QS.$('#cards').innerHTML = c.choices.map((x, i) => card(x, i, stage === 2 || (stage === 1 && !x.truth))).join(''); };
+    screen.innerHTML = `<div class="stage"><div class="grow">
+      <h1 class="pg-title">${blank(c.q)}</h1>
+      <div class="pg-cards" id="cards"></div>
+      <div id="sb"></div>
+    </div><div class="controls hidden" id="ctl"><button class="btn on-dark" id="lobby">Back to the lobby</button><button class="btn lg spark" id="go">Next question</button></div></div>`;
+    wireEnd();
+    paint(0);
+    timed(2200, () => { paint(1); QS.sfx.bad(); });
+    timed(3200, () => QS.sfx.drum(2000));
+    timed(5400, () => { paint(2); QS.sfx.good(); QS.$('#sb').innerHTML = scoreboard(c.points); QS.$('#ctl').classList.remove('hidden'); });
+  };
+
+  /* ---------- Closest number ---------- */
+  PH['num-q'] = function (fresh) {
+    waiting(`${roundChip('Round ' + v.round + ' · Closest number')}<h1 class="pg-title">${esc(C().q)}</h1>`, `Type your guess on your phone. ${voted()} have guessed.`, 'Show the answer now', { clock: true });
+    if (fresh) QS.sfx.go();
+  };
+  PH['num-reveal'] = function (fresh) {
+    if (!fresh) return;
+    const c = C(), medal = ['', '1st', '2nd', '3rd'];
+    const head = `<h1 class="pg-title" style="font-size:clamp(1.4rem,3vw,2.2rem)">${esc(c.q)}</h1>`;
+    screen.innerHTML = `<div class="stage"><div class="grow" id="rv">${head}
+      <div class="center"><div class="rv-tease" style="font-size:clamp(2rem,5vw,3.4rem);font-weight:800">The answer is<span class="rv-dots"></span></div></div>
+    </div><div class="controls hidden" id="ctl"><button class="btn on-dark" id="lobby">Back to the lobby</button><button class="btn lg spark" id="go">Next question</button></div></div>`;
+    wireEnd();
+    timed(0, () => QS.sfx.drum(2200));
+    timed(2400, () => {
+      const rows = c.results.map((r) => {
+        const p = byId(r.pid);
+        if (!p) return '';
+        return `<div class="leader"><span class="rk">${medal[r.rank] || r.rank}</span>${QS.badge(p.avatar, p.color, 34)}<span class="nm">${esc(p.name)}</span><span style="opacity:.7;font-size:.85rem">off by ${QS.num(Math.round(r.diff * 100) / 100)}</span>${c.points[r.pid] ? `<span class="gain">+${c.points[r.pid]}</span>` : ''}<span>${QS.num(r.num)}</span></div>`;
+      }).join('');
+      QS.$('#rv').innerHTML = `${head}
+        <div class="center rv-step"><div class="pg-word">${QS.num(c.answer)}${c.unit ? ` <span style="font-size:.45em">${esc(c.unit)}</span>` : ''}</div></div>
+        <div class="scores">${rows || '<p class="center">Nobody guessed.</p>'}</div>`;
+      QS.sfx.good();
+      QS.$('#ctl').classList.remove('hidden');
+    });
+  };
+
+  /* ---------- Two truths and a lie ---------- */
+  PH['tt-write'] = function (fresh) {
+    waiting(`${roundChip('Two truths and a lie')}<h1 class="pg-title">Write two truths and a lie</h1>`, `On your phone, write three things about yourself: two true, one made up. ${voted()} are ready.`, 'Start guessing', { clock: true, more: true });
+    if (fresh) QS.sfx.go();
+  };
+  const ttCards = (c, open) => `<div class="pg-cards">${c.texts.map((t, i) => {
+    const vs = ((c.tally || {})[String(i)] || []).map(byId).filter(Boolean);
+    const cls = open ? (i === c.lie ? 'lie' : 'truth') : '';
+    return `<div class="pg-card ${cls}"><span class="lt">${i + 1}</span><span class="tx">${esc(t)}</span><span class="who">${vs.map((p) => QS.badge(p.avatar, p.color, 28)).join('')}</span>${open ? `<span class="tag">${i === c.lie ? 'The lie' : 'True'}</span>` : ''}</div>`;
+  }).join('')}</div>`;
+  PH['tt-vote'] = function (fresh) {
+    const c = C(), a = byId(c.author);
+    if (!a) return;
+    screen.innerHTML = `<div class="stage"><div class="grow">
+      ${roundChip(`Player ${c.turn} of ${c.turns}`)}
+      <div class="center">${person(a, { size: 130, mode: 'wave', noName: true })}<h1 class="pg-title" style="margin-top:6px">Which one is ${esc(a.name)}'s lie?</h1></div>
+      ${ttCards(c, false)}
+      <p class="pg-sub">Vote on your phone. ${voted()} have voted.</p>
+    </div><div class="controls"><button class="btn lg on-dark" id="go">Show the lie now</button></div></div>`;
+    QS.$('#go').onclick = next;
+    if (fresh) QS.sfx.go();
+  };
+  PH['tt-reveal'] = function (fresh) {
+    if (!fresh) return;
+    const c = C(), a = byId(c.author), last = c.turn >= c.turns;
+    if (!a) return;
+    screen.innerHTML = `<div class="stage"><div class="grow">
+      <div class="center">${person(a, { size: 120, noName: true })}<h1 class="pg-title" style="margin-top:6px">${esc(a.name)}'s lie was…</h1></div>
+      <div id="cards">${ttCards(c, false)}</div>
+      <p class="pg-sub" id="res"></p>
+    </div><div class="controls hidden" id="ctl"><button class="btn on-dark" id="lobby">Back to the lobby</button><button class="btn lg spark" id="go">${last ? 'See the scores' : 'Next player'}</button></div></div>`;
+    wireEnd();
+    timed(0, () => QS.sfx.drum(2200));
+    timed(2400, () => {
+      QS.$('#cards').innerHTML = ttCards(c, true);
+      const fooled = c.points[c.author] || 0;
+      QS.$('#res').innerHTML = `<b>${fooled ? `${esc(a.name)} fooled ${fooled} player${fooled === 1 ? '' : 's'}! +${fooled}` : 'Nobody was fooled.'}</b> Everyone who spotted the lie gets +1.`;
+      QS.sfx.good();
+      QS.$('#ctl').classList.remove('hidden');
+    });
+  };
+  PH['tt-end'] = function (fresh) { if (fresh) finalScores('Who fooled the most?'); };
+
+  /* ---------- Charades ---------- */
+  const wordList = (done) => `<div class="pg-feed">${done.slice().reverse().map((d) => {
+    const p = d.by && byId(d.by);
+    return `<div>${d.got ? '✓' : '–'} <span style="flex:1">${esc(d.word)}</span>${p ? `${QS.badge(p.avatar, p.color, 24)} ${esc(p.name)}` : '<span style="opacity:.7">skipped</span>'}</div>`;
+  }).join('') || '<div style="opacity:.6">No words yet</div>'}</div>`;
+  let lastGot = 0;
+  PH['char-turn'] = function (fresh) {
+    const c = C(), a = byId(c.actor);
+    if (!a) return;
+    const got = c.done.filter((d) => d.got).length;
+    if (fresh) { lastGot = got; QS.sfx.go(); }
+    if (got > lastGot) { QS.sfx.good(); lastGot = got; }
+    screen.innerHTML = `<div class="stage"><div class="grow">
+      ${roundChip(`Actor ${c.turn} of ${c.turns}`)}
+      <div class="pg-draw">
+        <div class="center">${person(a, { size: 190, mode: 'wave', noName: true })}<h1 class="pg-title" style="margin-top:6px">${esc(a.name)} is acting</h1>
+          <p class="pg-sub">No talking, no sounds! Shout out your guesses. ${esc(a.name)} taps who got it.</p>
+          <div class="pg-clock" id="clock"></div></div>
+        <div><p style="font-weight:800;font-size:1.3rem;margin:0 0 8px">${got} guessed</p>${wordList(c.done)}</div>
+      </div>
+    </div><div class="controls"><button class="btn on-dark" id="go">End this turn</button></div></div>`;
+    QS.$('#go').onclick = next;
+    clock('#clock');
+  };
+  PH['char-reveal'] = function (fresh) {
+    if (!fresh) return;
+    const c = C(), a = byId(c.actor), got = c.done.filter((d) => d.got).length, last = c.turn >= c.turns;
+    if (!a) return;
+    screen.innerHTML = `<div class="stage"><div class="grow">
+      <div class="center">${person(a, { size: 160, mode: got ? 'cheer' : '', noName: true })}<h1 class="pg-title" style="margin-top:6px">Time! ${got} word${got === 1 ? '' : 's'} guessed</h1></div>
+      <div style="max-width:640px;width:100%;margin:0 auto">${wordList(c.done)}</div>
+    </div>${endControls(last ? 'See the scores' : 'Next actor')}</div>`;
+    wireEnd(); QS.sfx.win();
+  };
+  PH['char-end'] = function (fresh) { if (fresh) finalScores('Charades champions'); };
+
+  /* ---------- Draw it ---------- */
+  let seenRight = 0;
+  PH['draw-turn'] = function (fresh) {
+    const c = C(), d = byId(c.drawer);
+    if (!d) return;
+    if (fresh || !QS.$('#board')) {
+      seenRight = 0;
+      screen.innerHTML = `<div class="stage"><div class="grow">
+        <div class="pg-draw">
+          <div><canvas class="pg-board" id="board" aria-label="The drawing"></canvas><div class="pg-hint" id="hint" style="margin-top:12px"></div></div>
+          <div>
+            <div class="center">${person(d, { size: 110, noName: true })}<p style="font-weight:800;font-size:1.2rem;margin:4px 0 0">${esc(d.name)} is drawing</p><p style="opacity:.75;margin:2px 0 0">Type your guess on your phone</p></div>
+            <div class="pg-clock" id="clock" style="font-size:2.4rem"></div>
+            <p style="font-weight:800;margin:10px 0 6px">Got it</p><div class="pg-feed" id="right"></div>
+            <p style="font-weight:800;margin:14px 0 6px">Guesses</p><div class="pg-feed" id="feed"></div>
+          </div>
+        </div>
+      </div><div class="controls"><span class="chip">Drawer ${c.turn} of ${c.turns}</span><button class="btn on-dark" id="go">End this turn</button></div></div>`;
+      QS.$('#go').onclick = next;
+      clock('#clock');
+      if (fresh) QS.sfx.go();
+    }
+    QS.paint(QS.$('#board'), c.drawing);
+    QS.$('#hint').textContent = c.hint;
+    const right = (c.right || []).map(byId).filter(Boolean);
+    if (right.length > seenRight) { QS.sfx.good(); seenRight = right.length; }
+    QS.$('#right').innerHTML = right.map((p, i) => `<div>${QS.badge(p.avatar, p.color, 24)} <span style="flex:1">${esc(p.name)}</span><span class="gain">+${Math.max(1, 5 - i)}</span></div>`).join('') || '<div style="opacity:.6">Nobody yet</div>';
+    QS.$('#feed').innerHTML = (c.guesses || []).map((g) => { const p = byId(g.pid); return p ? `<div>${QS.badge(p.avatar, p.color, 24)} <span>${esc(g.text)}</span></div>` : ''; }).join('');
+  };
+  window.addEventListener('resize', () => { if (v && v.cur && (v.phase === 'draw-turn' || v.phase === 'draw-reveal')) QS.paint(QS.$('#board'), v.cur.drawing); });
+  PH['draw-reveal'] = function (fresh) {
+    if (!fresh) return;
+    const c = C(), d = byId(c.drawer), r = c.results || { right: [], points: {} }, last = c.turn >= c.turns;
+    if (!d) return;
+    screen.innerHTML = `<div class="stage"><div class="grow">
+      <div class="pg-draw">
+        <canvas class="pg-board" id="board"></canvas>
+        <div class="center"><p style="opacity:.8;font-weight:700;margin:0">It was</p><div class="pg-word" style="font-size:clamp(2rem,5vw,3.4rem)">${esc(c.word)}</div>
+          ${person(d, { size: 110, mode: r.right.length ? 'cheer' : '', noName: true })}
+          <p style="font-weight:800;margin:4px 0 10px">${esc(d.name)} drew it${r.points[d.id] ? ` · +${r.points[d.id]}` : ''}</p>
+          <div class="pg-feed" style="text-align:left">${r.right.map(byId).filter(Boolean).map((p) => `<div>${QS.badge(p.avatar, p.color, 24)} <span style="flex:1">${esc(p.name)}</span><span class="gain">+${r.points[p.id]}</span></div>`).join('') || '<div>Nobody guessed it</div>'}</div></div>
+      </div>
+    </div>${endControls(last ? 'See the scores' : 'Next drawer')}</div>`;
+    wireEnd();
+    QS.paint(QS.$('#board'), c.drawing);
+    if (r.right.length) QS.sfx.win(); else QS.sfx.bad();
+  };
+  PH['draw-end'] = function (fresh) { if (fresh) finalScores('Best artists'); };
 })();
 </script>
 </body>
