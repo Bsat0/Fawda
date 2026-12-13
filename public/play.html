@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16123a">
+<title>Play — QuizSpark</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/css/app.css">
+<style>
+  .pbox { flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 12px 16px 20px; max-width: 760px; width: 100%; margin: 0 auto; }
+  .centered { flex: 1; display: grid; place-items: center; text-align: center; }
+  .join { background: #fff; color: var(--ink); border-radius: 24px; padding: 26px; width: min(440px, 100%); box-shadow: 0 20px 50px rgba(0,0,0,.35); text-align: left; }
+  .join .pin { font-size: 2rem; font-weight: 900; text-align: center; letter-spacing: .2em; }
+  .me-bar { display: flex; align-items: center; gap: 10px; background: rgba(0,0,0,.25); padding: 10px 16px; font-weight: 800; position: sticky; bottom: 0; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .me-bar .score { margin-left: auto; background: #fff; color: var(--ink); padding: 4px 12px; border-radius: 999px; }
+  .pq { background: #fff; color: var(--ink); border-radius: 16px; padding: 16px; font-weight: 900; font-size: 1.25rem; text-align: center; }
+  .answers.phone .ans { min-height: 96px; font-size: 1.15rem; }
+  .answers.phone.shapes-only .ans { min-height: 30vh; justify-content: center; }
+  .answers.phone.shapes-only .ans .shape { width: 80px; height: 80px; font-size: 2.6rem; }
+  .bigav { font-size: 4.5rem; line-height: 1; }
+  .pulse { animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: scale(1.06); } }
+  .typed-input { font-size: 1.4rem; text-align: center; font-weight: 800; min-height: 64px; }
+</style>
+</head>
+<body class="game">
+<div class="game-top"><span id="logo"></span><div class="spacer"></div><span class="chip hidden" id="top-info"></span></div>
+<div class="screen">
+  <div class="pbox" id="screen"></div>
+  <div class="me-bar hidden" id="me-bar"></div>
+</div>
+
+<script src="/js/common.js"></script>
+<script>
+(async function () {
+  const esc = QS.esc;
+  QS.$('#logo').innerHTML = QS.logoHtml;
+  const screen = QS.$('#screen');
+  let pin = QS.param('pin');
+  let v = null, offset = 0, es = null, lastKey = '', timerT = null, pending = false;
+  const { user } = await QS.me();
+
+  const stored = () => { try { return JSON.parse(sessionStorage.getItem('qs_play_' + pin) || 'null'); } catch (e) { return null; } };
+
+  /* ---------- step 1: PIN ---------- */
+  function askPin(msg) {
+    screen.innerHTML = `<div class="centered"><form class="join" id="f" autocomplete="off">
+      <h2 class="center">Join a game</h2>
+      ${msg ? `<div class="error-box">${esc(msg)}</div>` : ''}
+      <input class="input pin" id="pin" inputmode="numeric" maxlength="6" placeholder="Game PIN" aria-label="Game PIN" autofocus>
+      <button class="btn block lg" style="margin-top:14px">Enter ➜</button>
+      <p class="small muted center" style="margin:14px 0 0">Got a challenge code with letters? Type it here too.</p>
+    </form></div>`;
+    QS.$('#f').onsubmit = async (e) => {
+      e.preventDefault();
+      const val = QS.$('#pin').value.replace(/\s/g, '').toUpperCase();
+      if (/^[A-Z0-9]{6}$/.test(val) && !/^\d{6}$/.test(val)) { location.href = '/challenge.html?code=' + val; return; }
+      if (!/^\d{6}$/.test(val)) return askPin('A game PIN has 6 numbers.');
+      try { await QS.api('GET', '/api/games/' + val); pin = val; history.replaceState(null, '', '/play.html?pin=' + pin); askName(); }
+      catch (ex) { askPin(ex.message); }
+    };
+  }
+
+  /* ---------- step 2: nickname ---------- */
+  async function askName(msg) {
+    let info;
+    try { info = await QS.api('GET', '/api/games/' + pin); } catch (ex) { return askPin(ex.message); }
+    let avatar = (user && user.avatar) || localStorage.getItem('qs_avatar') || QS.AVATARS[Math.floor(Math.random() * QS.AVATARS.length)];
+    const lastName = localStorage.getItem('qs_nick') || (user ? user.displayName : '');
+    screen.innerHTML = `<div class="centered"><form class="join" id="f" autocomplete="off">
+      <p class="center muted" style="margin:0">${esc(info.emoji)} ${esc(info.title)}</p>
+      <h2 class="center">What's your nickname?</h2>
+      ${msg ? `<div class="error-box">${esc(msg)}</div>` : ''}
+      <input class="input" id="name" maxlength="20" value="${esc(lastName)}" placeholder="Nickname" aria-label="Nickname" style="font-size:1.3rem;text-align:center;font-weight:800" autofocus>
+      <div class="field" style="margin:14px 0 6px">Pick your avatar</div>
+      <div id="avs"></div>
+      <button class="btn block lg teal" style="margin-top:16px">I'm ready! ✓</button>
+      ${user ? `<p class="small muted center" style="margin:12px 0 0">Your score will be saved to your dashboard.</p>` : `<p class="small muted center" style="margin:12px 0 0"><a href="/login.html?next=${encodeURIComponent('/play.html?pin=' + pin)}">Log in</a> to save your scores (optional).</p>`}
+    </form></div>`;
+    QS.avatarPicker(QS.$('#avs'), avatar, (a) => { avatar = a; });
+    const nm = QS.$('#name'); nm.focus(); nm.select();
+    QS.$('#f').onsubmit = async (e) => {
+      e.preventDefault();
+      const name = nm.value.trim();
+      if (!name) return askName('Type a nickname first.');
+      try {
+        const r = await QS.api('POST', `/api/games/${pin}/join`, { name, avatar });
+        localStorage.setItem('qs_nick', name); localStorage.setItem('qs_avatar', avatar);
+        sessionStorage.setItem('qs_play_' + pin, JSON.stringify(r));
+        connect();
+      } catch (ex) { askName(ex.message); }
+    };
+  }
+
+  /* ---------- live connection ---------- */
+  function connect() {
+    const s = stored();
+    if (!s) return askName();
+    screen.innerHTML = `<div class="centered"><p>Connecting…</p></div>`;
+    es = new EventSource(`/api/games/${pin}/stream?role=player&pid=${encodeURIComponent(s.playerId)}&key=${encodeURIComponent(s.key)}`);
+    let opened = false;
+    es.onmessage = (e) => {
+      opened = true;
+      const d = JSON.parse(e.data);
+      if (d.state === 'kicked') { es.close(); sessionStorage.removeItem('qs_play_' + pin); return message('🚪', 'You were removed from the game', 'Ask the host if you want to join again.'); }
+      if (d.state === 'closed') { es.close(); sessionStorage.removeItem('qs_play_' + pin); return message('👋', d.message || 'The game has ended', 'Thanks for playing!'); }
+      v = d; offset = v.serverNow - Date.now();
+      render();
+    };
+    es.onerror = async () => {
+      if (opened) return; // browser retries by itself
+      es.close();
+      // our seat may be gone (server restarted or we were removed)
+      try { await QS.api('GET', '/api/games/' + pin); sessionStorage.removeItem('qs_play_' + pin); askName('Please join again.'); }
+      catch (ex) { sessionStorage.removeItem('qs_play_' + pin); askPin(ex.message); }
+    };
+  }
+
+  function message(icon, title, text) {
+    QS.$('#me-bar').classList.add('hidden'); QS.$('#top-info').classList.add('hidden');
+    screen.innerHTML = `<div class="centered"><div><div class="bigav">${icon}</div><h2>${esc(title)}</h2><p style="opacity:.8">${esc(text)}</p><a class="btn" href="/play.html">Join another game</a></div></div>`;
+  }
+
+  const remaining = () => (v && v.phaseEnds ? Math.max(0, (v.phaseEnds - (Date.now() + offset)) / 1000) : 0);
+  const ord = (n) => n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : (n % 10 < 4 ? n % 10 : 0)] || 'th');
+
+  function meBar() {
+    const bar = QS.$('#me-bar');
+    bar.classList.remove('hidden');
+    bar.innerHTML = `<span style="font-size:1.4rem">${esc(v.me.avatar)}</span><span>${esc(v.me.name)}</span>${v.me.streak >= 2 ? `<span class="pill warn">🔥 ${v.me.streak}</span>` : ''}<span class="score">${QS.num(v.me.score)}</span>`;
+    const ti = QS.$('#top-info');
+    ti.classList.toggle('hidden', v.state === 'lobby' || v.state === 'ended');
+    ti.textContent = `${v.qIndex + 1} / ${v.total}`;
+  }
+
+  function render() {
+    meBar();
+    const k = v.state + ':' + v.qIndex + ':' + (v.answered ? 1 : 0);
+    if (k === lastKey && v.state !== 'lobby') return;
+    lastKey = k;
+    clearInterval(timerT);
+    ({ lobby, intro, question, reveal, leaderboard, ended }[v.state] || (() => {}))();
+  }
+
+  function lobby() {
+    screen.innerHTML = `<div class="centered"><div>
+      <div class="bigav pulse">${esc(v.me.avatar)}</div>
+      <h1 style="margin:10px 0 4px">You're in!</h1>
+      <p style="font-size:1.2rem;font-weight:800">${esc(v.me.name)}</p>
+      <p style="opacity:.8">See your name on the big screen?<br>The game starts soon — ${v.playerCount} player${v.playerCount === 1 ? '' : 's'} so far.</p>
+    </div></div>`;
+  }
+
+  function intro() {
+    QS.sfx.go();
+    screen.innerHTML = `<div class="centered"><div style="width:100%">
+      <p class="chip">Question ${v.qIndex + 1} of ${v.total}${v.question.points === 2 ? ' · ⭐ Double points' : ''}</p>
+      <h1 style="margin:18px 0">${v.showOnDevices ? esc(v.question.text) : 'Look at the big screen 👀'}</h1>
+      <div class="progress" style="max-width:400px;margin:0 auto"><i id="bar"></i></div>
+    </div></div>`;
+    timerT = setInterval(() => { const b = QS.$('#bar'); if (b) b.style.width = (remaining() / 3.5) * 100 + '%'; }, 100);
+  }
+
+  function timerBar() {
+    timerT = setInterval(() => {
+      const b = QS.$('#tbar'); if (!b) return;
+      const r = remaining();
+      b.style.width = (r / v.question.time) * 100 + '%';
+      const t = QS.$('#tnum'); if (t) t.textContent = Math.ceil(r);
+    }, 100);
+  }
+
+  function question() {
+    const q = v.question;
+    if (v.answered) {
+      const picked = q.type === 'type' ? `“${esc(v.myChoice)}”` : q.options ? esc(q.options[v.myChoice]) : '';
+      screen.innerHTML = `<div class="centered"><div>
+        <div class="bigav pulse">⏳</div><h2>Answer locked in!</h2>
+        <p style="font-size:1.2rem;font-weight:800">${picked}</p><p style="opacity:.8">Waiting for the others…</p></div></div>`;
+      return;
+    }
+    const show = v.showOnDevices;
+    let input;
+    if (q.type === 'type') {
+      input = `<form id="tf" class="stack"><input class="input typed-input" id="typed" maxlength="80" placeholder="Type your answer" aria-label="Your answer" autocomplete="off" autocapitalize="off"><button class="btn block lg">Send ➜</button></form>`;
+    } else {
+      input = `<div class="answers phone ${show ? '' : 'shapes-only'} ${q.options.length === 2 ? 'one-col' : ''}" id="tiles">${q.options.map((o, i) => QS.tile(i, show ? o : '')).join('')}</div>`;
+    }
+    screen.innerHTML = `
+      <div class="row"><div class="progress" style="flex:1"><i id="tbar"></i></div><b id="tnum" style="min-width:2ch;text-align:right">${q.time}</b></div>
+      ${show ? `<div class="pq">${esc(q.text)}</div>` : ''}
+      ${show && q.image ? `<img class="q-image" src="${esc(q.image)}" alt="" style="max-height:22vh">` : ''}
+      ${input}`;
+    timerBar();
+    if (q.type === 'type') {
+      const inp = QS.$('#typed'); inp.focus();
+      QS.$('#tf').onsubmit = (e) => { e.preventDefault(); if (inp.value.trim()) send(inp.value.trim()); };
+    } else {
+      QS.$('#tiles').onclick = (e) => { const b = e.target.closest('.ans'); if (b) { b.classList.add('picked'); send(Number(b.dataset.i)); } };
+    }
+  }
+
+  async function send(choice) {
+    if (pending) return;
+    pending = true;
+    const s = stored();
+    try {
+      await QS.api('POST', `/api/games/${pin}/answer`, { playerId: s.playerId, key: s.key, choice });
+      if (navigator.vibrate) navigator.vibrate(30);
+    } catch (e) { QS.toast(e.message, true); }
+    pending = false;
+  }
+
+  function standing() {
+    if (!v.me.rank) return '';
+    const behind = v.behind ? `<p style="opacity:.85;margin:4px 0 0">${QS.num(v.behind.gap)} points behind ${esc(v.behind.name)}</p>` : v.me.rank === 1 ? '<p style="opacity:.85;margin:4px 0 0">You are in the lead! 👑</p>' : '';
+    const moved = v.moved > 0 ? ` <span class="pill ok">▲ ${v.moved}</span>` : '';
+    return `<p style="font-size:1.3rem;font-weight:900;margin:14px 0 0">You're ${ord(v.me.rank)}${moved}</p>${behind}`;
+  }
+
+  function reveal() {
+    const q = v.question, r = v.result;
+    let cls, icon, title, sub = '';
+    if (q.type === 'poll') { cls = 'neutral'; icon = '📊'; title = 'Thanks for voting!'; }
+    else if (r && r.correct) {
+      cls = 'good'; icon = '✓'; title = 'Correct!';
+      sub = `<p style="font-size:1.4rem;font-weight:900;margin:0">+${QS.num(r.points + r.bonus)}</p>${r.bonus ? `<p style="margin:4px 0 0">🔥 Answer streak ${v.me.streak} · +${r.bonus} bonus</p>` : ''}`;
+      QS.sfx.good();
+    } else {
+      cls = 'bad'; icon = r && r.choice != null ? '✗' : '⏰'; title = r && r.choice != null ? 'Not quite' : "Time's up";
+      const right = q.type === 'type' ? q.answers[0] : (q.correct || []).map((c) => q.options[c]).join(' / ');
+      sub = `<p style="margin:0">The answer was <b>${esc(right)}</b></p>`;
+      QS.sfx.bad();
+    }
+    screen.innerHTML = `<div class="centered"><div class="big-result ${cls}" style="width:100%"><div class="icon">${icon}</div><h2>${title}</h2>${sub}${q.type === 'poll' ? '' : standing()}</div></div>`;
+  }
+
+  function leaderboard() {
+    screen.innerHTML = `<div class="centered"><div><div class="bigav">${v.me.rank === 1 ? '👑' : v.me.rank <= 3 ? '🔥' : '💪'}</div>${standing()}<p style="opacity:.8;margin-top:14px">Get ready for the next question…</p></div></div>`;
+  }
+
+  function ended() {
+    const top3 = v.podium.map((p) => `<div class="leader"><span class="rk">${p.rank}</span><span>${esc(p.avatar)}</span><span class="nm">${esc(p.name)}</span><span>${QS.num(p.score)}</span></div>`).join('');
+    const medal = v.me.rank === 1 ? '🥇' : v.me.rank === 2 ? '🥈' : v.me.rank === 3 ? '🥉' : '🎉';
+    screen.innerHTML = `<div class="centered"><div style="width:100%">
+      <div class="bigav">${medal}</div>
+      <h1 style="margin:8px 0">You finished ${ord(v.me.rank)}!</h1>
+      <p style="font-size:1.2rem;font-weight:800">${QS.num(v.me.score)} points · ${v.myCorrect} of ${v.gradable} correct</p>
+      <div class="stack" style="max-width:420px;margin:18px auto">${top3}</div>
+      <div class="row" style="justify-content:center">
+        <a class="btn" href="/play.html">Play another game</a>
+        ${user ? '<a class="btn on-dark" href="/dashboard.html#results">My results</a>' : '<a class="btn on-dark" href="/login.html?mode=register&next=/dashboard.html">Save scores next time</a>'}
+      </div></div></div>`;
+    if (v.me.rank <= 3) { QS.sfx.win(); QS.confetti(); }
+    sessionStorage.removeItem('qs_play_' + pin);
+    es.close();
+  }
+
+  if (!pin) askPin();
+  else if (stored()) connect();
+  else askName();
+})();
+</script>
+</body>
+</html>
