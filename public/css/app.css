@@ -265,3 +265,68 @@ body.game .card, body.game .modal { color: var(--ink); }
   .cc-stage { position: static; grid-auto-flow: column; align-items: end; }
   .cc-stage .char-full { width: 112px; }
 }
+
+/* ---------- characters that move ---------- */
+.qc-mo { display: none; }
+.char-full svg { overflow: visible; }
+.char-full .qc-fig, .char-full .qc-head, .char-full .qc-hb, .char-full .qc-al, .char-full .qc-ar, .qc-eyes { transform-box: view-box; }
+.char-full .qc-fig { transform-origin: 60px 154px; animation: qc-breathe 3.4s ease-in-out infinite var(--bd, 0s); }
+.char-full .qc-head, .char-full .qc-hb { transform-origin: 60px 72px; animation: qc-tilt 7s ease-in-out infinite var(--bd, 0s); }
+.char-full .qc-al { transform-origin: 27.5px 81px; animation: qc-sway-l 3.4s ease-in-out infinite var(--bd, 0s); }
+.char-full .qc-ar { transform-origin: 92.5px 81px; animation: qc-sway-r 3.4s ease-in-out infinite var(--bd, 0s); }
+.qc-eyes { transform-origin: 60px 50px; animation: qc-blink 4.8s infinite var(--bd, 0s); }
+@keyframes qc-breathe { 50% { transform: translateY(-1.6px) scaleY(1.012); } }
+@keyframes qc-tilt { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-3deg); } 70% { transform: rotate(2.5deg); } }
+@keyframes qc-sway-l { 50% { transform: rotate(4deg); } }
+@keyframes qc-sway-r { 50% { transform: rotate(-4deg); } }
+@keyframes qc-blink { 0%, 92%, 97%, 100% { transform: none; } 94.5% { transform: scaleY(.08); } }
+
+/* wave: one arm up, swinging; small happy bounce */
+.char-full.wave .qc-ar { animation: qc-wave .9s ease-in-out infinite; transform: rotate(-150deg); }
+.char-full.wave .qc-fig { animation: qc-bounce 1.8s ease-in-out infinite; }
+@keyframes qc-wave { 0%, 100% { transform: rotate(-135deg); } 50% { transform: rotate(-170deg); } }
+@keyframes qc-bounce { 0%, 100% { transform: none; } 50% { transform: translateY(-4px); } }
+
+/* cheer: jumping, both fists pumping, mouth wide open */
+.char-full.cheer .qc-fig { animation: qc-jump .8s cubic-bezier(.3, .6, .4, 1) infinite; }
+.char-full.cheer .qc-al { animation: qc-pump-l .4s ease-in-out infinite alternate; transform: rotate(155deg); }
+.char-full.cheer .qc-ar { animation: qc-pump-r .4s ease-in-out infinite alternate; transform: rotate(-155deg); }
+.char-full.cheer .qc-head, .char-full.cheer .qc-hb { animation: qc-nod .8s ease-in-out infinite; }
+.char-full.cheer .qc-mouth { display: none; }
+.char-full.cheer .qc-mo { display: inline; }
+@keyframes qc-jump {
+  0%, 100% { transform: translateY(0) scale(1.04, .95); }
+  15% { transform: translateY(0) scale(.97, 1.04); }
+  50% { transform: translateY(-18px) scale(1, 1); }
+  85% { transform: translateY(0) scale(1.03, .97); }
+}
+@keyframes qc-pump-l { from { transform: rotate(140deg); } to { transform: rotate(170deg); } }
+@keyframes qc-pump-r { from { transform: rotate(-140deg); } to { transform: rotate(-170deg); } }
+@keyframes qc-nod { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+
+/* ---------- final results reveal ---------- */
+.reveal { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; text-align: center; background: radial-gradient(ellipse at 50% 30%, #1b2a44 0%, var(--night) 65%); overflow: hidden; color: #fff; padding: 20px; }
+.reveal .rv-step { display: grid; justify-items: center; gap: 6px; position: relative; z-index: 2; animation: rv-in .6s cubic-bezier(.2, .9, .3, 1.15) both; }
+.reveal .rv-tease { font-size: clamp(1.8rem, 5vw, 3.6rem); font-weight: 800; letter-spacing: -.02em; animation: rv-pulse 1s ease-in-out infinite; }
+.reveal .rv-dots::after { content: ''; animation: rv-dots 1.2s steps(4) infinite; }
+.reveal .rv-place { font-size: clamp(1.1rem, 2.6vw, 1.7rem); font-weight: 800; padding: 6px 18px; border-radius: 999px; color: #1d2433; }
+.reveal .rv-place.m1 { background: #e2b33c; font-size: clamp(1.4rem, 3.4vw, 2.3rem); padding: 8px 26px; }
+.reveal .rv-place.m2 { background: #c9d1dc; }
+.reveal .rv-place.m3 { background: #d39a68; }
+.reveal .rv-name { font-size: clamp(2.2rem, 6.5vw, 5rem); font-weight: 800; letter-spacing: -.025em; line-height: 1.05; max-width: 90vw; overflow-wrap: anywhere; }
+.reveal .rv-score { font-size: clamp(1.1rem, 2.6vw, 1.8rem); font-weight: 700; opacity: .85; font-variant-numeric: tabular-nums; }
+.reveal .rv-fig { position: relative; display: grid; place-items: center; margin-bottom: 4px; }
+.reveal .rv-fig .char-full { animation: rv-rise .9s cubic-bezier(.2, .9, .3, 1.2) both; position: relative; z-index: 2; }
+.reveal .rv-light { position: absolute; left: 50%; top: -40vh; width: 70vmin; height: 150vh; transform: translateX(-50%); background: linear-gradient(to bottom, rgba(255, 244, 214, .16), rgba(255, 244, 214, 0) 75%); clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%); pointer-events: none; z-index: 1; animation: fade .8s both; }
+.reveal .rv-rays { position: absolute; left: 50%; top: 42%; width: 160vmax; height: 160vmax; margin: -80vmax 0 0 -80vmax; background: repeating-conic-gradient(rgba(242, 165, 22, .16) 0 9deg, transparent 9deg 18deg); border-radius: 50%; animation: rv-spin 26s linear infinite, fade 1s both; pointer-events: none; z-index: 1; -webkit-mask: radial-gradient(circle, #000 10%, transparent 60%); mask: radial-gradient(circle, #000 10%, transparent 60%); }
+.reveal .rv-glow { position: absolute; width: 60vmin; height: 60vmin; border-radius: 50%; background: radial-gradient(circle, rgba(242, 165, 22, .45), transparent 65%); z-index: 1; animation: rv-pulse 1.6s ease-in-out infinite; }
+.reveal .rv-skip { position: absolute; right: 18px; bottom: 18px; z-index: 3; }
+.reveal .rv-me { margin-top: 6px; font-weight: 800; font-size: 1.2rem; color: var(--spark); }
+.reveal.dark { background: #070d17; transition: background .8s; }
+@keyframes rv-in { from { transform: scale(.85) translateY(20px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes rv-rise { from { transform: translateY(80px) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes rv-pulse { 50% { transform: scale(1.05); opacity: .85; } }
+@keyframes rv-spin { to { transform: rotate(360deg); } }
+@keyframes rv-dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+.reveal-gone { animation: fade .5s reverse forwards; }
+.podium .place .av .char-full { filter: drop-shadow(0 10px 14px rgba(0, 0, 0, .35)); }
