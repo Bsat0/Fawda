@@ -100,23 +100,18 @@
     const s = stored();
     if (!s) return askName();
     screen.innerHTML = `<div class="centered"><p>Connecting…</p></div>`;
-    es = new EventSource(`/api/games/${pin}/stream?role=player&pid=${encodeURIComponent(s.playerId)}&key=${encodeURIComponent(s.key)}`);
-    let opened = false;
-    es.onmessage = (e) => {
-      opened = true;
-      const d = JSON.parse(e.data);
-      if (d.state === 'kicked') { es.close(); sessionStorage.removeItem('qs_play_' + pin); return message('🚪', 'You were removed from the game', 'Ask the host if you want to join again.'); }
-      if (d.state === 'closed') { es.close(); sessionStorage.removeItem('qs_play_' + pin); return message('👋', d.message || 'The game has ended', 'Thanks for playing!'); }
+    es = QS.live(`/api/games/${pin}/state?role=player&pid=${encodeURIComponent(s.playerId)}&key=${encodeURIComponent(s.key)}`, (d) => {
+      if (d.state === 'kicked') { es.stop(); sessionStorage.removeItem('qs_play_' + pin); return message('🚪', 'You were removed from the game', 'Ask the host if you want to join again.'); }
+      if (d.state === 'closed') { es.stop(); sessionStorage.removeItem('qs_play_' + pin); return message('👋', d.message || 'The game has ended', 'Thanks for playing!'); }
       v = d; offset = v.serverNow - Date.now();
       render();
-    };
-    es.onerror = async () => {
-      if (opened) return; // browser retries by itself
-      es.close();
-      // our seat may be gone (server restarted or we were removed)
+    }, { onError: async (msg, status) => {
+      if (status !== 403) return;
+      es.stop();
+      // our seat is gone (we were removed or the game was reset)
       try { await QS.api('GET', '/api/games/' + pin); sessionStorage.removeItem('qs_play_' + pin); askName('Please join again.'); }
       catch (ex) { sessionStorage.removeItem('qs_play_' + pin); askPin(ex.message); }
-    };
+    } });
   }
 
   function message(icon, title, text) {
@@ -212,6 +207,7 @@
       if (navigator.vibrate) navigator.vibrate(30);
     } catch (e) { QS.toast(e.message, true); }
     pending = false;
+    if (es) es.refresh();
   }
 
   function standing() {
@@ -260,7 +256,7 @@
       </div></div></div>`;
     if (v.me.rank <= 3) { QS.sfx.win(); QS.confetti(); }
     sessionStorage.removeItem('qs_play_' + pin);
-    es.close();
+    es.stop();
   }
 
   if (!pin) askPin();

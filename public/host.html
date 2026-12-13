@@ -75,20 +75,19 @@
   async function act(action, extra) {
     try { return await QS.api('POST', `/api/games/${pin}/host`, Object.assign({ key, action }, extra || {})); }
     catch (e) { QS.toast(e.message, true); }
+    finally { if (live) live.refresh(); }
   }
   QS.$('#end-btn').onclick = async () => {
     if (v && v.state === 'ended') { location.href = '/dashboard.html'; return; }
     if (await QS.confirm('End the game now?', v && v.state === 'lobby' ? 'Players will be sent home.' : 'Everyone goes straight to the final results.', 'End game', true)) act('end');
   };
 
-  const es = new EventSource(`/api/games/${pin}/stream?role=host&key=${encodeURIComponent(key)}`);
-  es.onmessage = (e) => {
-    const data = JSON.parse(e.data);
-    if (data.state === 'closed') { es.close(); return closed(data.message); }
+  let live = null;
+  live = QS.live(`/api/games/${pin}/state?role=host&key=${encodeURIComponent(key)}`, (data) => {
+    if (data.state === 'closed') { live.stop(); return closed(data.message); }
     v = data; offset = v.serverNow - Date.now();
     render();
-  };
-  es.onerror = () => { if (!v) { /* EventSource retries on its own */ } };
+  }, { onError: (msg, status) => { if (status === 403 || status === 404) { live.stop(); closed(msg); } } });
 
   function remaining() { return v.phaseEnds ? Math.max(0, (v.phaseEnds - (Date.now() + offset)) / 1000) : 0; }
 
