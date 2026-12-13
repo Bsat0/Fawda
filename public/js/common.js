@@ -329,5 +329,28 @@
     return { refresh: tick, stop() { stopped = true; clearTimeout(timer); } };
   };
 
+  /** Drawings for "Draw it": strokes are {c: colour, w: width, p: [x, y, x, y…]} on a 1000 × 750 board. */
+  QS.PALETTE = ['#1d2433', '#d14343', '#2f63c9', '#23905a', '#e0a526', '#6e4fc4', '#8a5a3c', '#ffffff'];
+  QS.WIDTHS = [0, 5, 10, 22, 44];
+  QS.paint = function (canvas, strokes) {
+    if (!canvas) return;
+    const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
+    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+    const g = canvas.getContext('2d'), k = W / 1000;
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const st of strokes || []) {
+      const p = st.p || [];
+      if (p.length < 2) continue;
+      g.strokeStyle = QS.PALETTE[st.c] || '#1d2433'; g.fillStyle = g.strokeStyle;
+      g.lineWidth = (QS.WIDTHS[st.w] || 5) * k;
+      if (p.length <= 3) { g.beginPath(); g.arc(p[0] * k, p[1] * k, g.lineWidth / 2, 0, 7); g.fill(); continue; }
+      g.beginPath(); g.moveTo(p[0] * k, p[1] * k);
+      for (let i = 2; i < p.length; i += 2) g.lineTo(p[i] * k, p[i + 1] * k);
+      g.stroke();
+    }
+  };
+
   window.QS = QS;
 })();
