@@ -1,0 +1,13 @@
+{
+  "name": "quizspark",
+  "version": "1.0.0",
+  "description": "Live quiz games for scouts, classrooms and friends.",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

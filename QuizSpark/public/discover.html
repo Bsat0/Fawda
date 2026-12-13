@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz library — QuizSpark</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/css/app.css">
+<style>
+  .cats { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0 24px; }
+  .cats button { font: inherit; font-weight: 800; border: 2px solid var(--line); background: #fff; padding: 8px 14px; border-radius: 999px; cursor: pointer; color: var(--ink-2); }
+  .cats button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+</style>
+</head>
+<body>
+<main class="wrap page">
+  <div class="page-head">
+    <div><h1>Quiz library</h1><p class="muted" style="margin:0">Starter quizzes and quizzes other hosts shared. Host one live, try it solo, or copy it to edit.</p></div>
+  </div>
+  <input class="input" id="search" placeholder="Search quizzes — e.g. knots, capitals, planets" aria-label="Search quizzes" style="max-width:520px">
+  <div class="cats" id="cats"></div>
+  <div class="grid" id="grid"></div>
+</main>
+<script src="/js/character.js"></script>
+<script src="/js/common.js"></script>
+<script>
+(async function () {
+  const user = await QS.nav('library');
+  try { await QS.requireUser(); } catch (e) { return; }
+  const { categories } = await QS.me();
+  let cat = '';
+  QS.$('#cats').innerHTML = ['All'].concat(categories).map((c) => `<button data-c="${c === 'All' ? '' : QS.esc(c)}" class="${c === 'All' ? 'on' : ''}">${QS.esc(c)}</button>`).join('');
+  QS.$('#cats').onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    cat = b.dataset.c;
+    QS.$$('#cats button').forEach((x) => x.classList.toggle('on', x === b));
+    load();
+  };
+  let t;
+  QS.$('#search').addEventListener('input', () => { clearTimeout(t); t = setTimeout(load, 250); });
+
+  async function load() {
+    const q = encodeURIComponent(QS.$('#search').value.trim());
+    const { quizzes } = await QS.api('GET', `/api/quizzes/public?q=${q}&category=${encodeURIComponent(cat)}`);
+    const grid = QS.$('#grid');
+    grid.style.display = quizzes.length ? '' : 'block';
+    grid.innerHTML = quizzes.length ? quizzes.map((x) => QS.quizCard(x, `
+        <button class="btn sm" data-host="${x.id}">▶ Host</button>
+        <a class="btn secondary sm" href="/challenge.html?practice=${x.id}">Solo</a>
+        ${x.mine ? `<a class="btn ghost sm" href="/editor.html?id=${x.id}">Edit</a>` : `<button class="btn ghost sm" data-copy="${x.id}" title="Copy to my quizzes">📄 Copy</button>`}`)).join('')
+      : `<div class="empty"><div class="big">🔎</div><h3>No quizzes found</h3><p class="muted">Try another word or category — or make the quiz yourself.</p><a class="btn" href="/editor.html">Create a quiz</a></div>`;
+  }
+  QS.$('#grid').addEventListener('click', async (e) => {
+    const h = e.target.closest('[data-host]');
+    if (h) return QS.hostQuiz(h.dataset.host);
+    const c = e.target.closest('[data-copy]');
+    if (c) {
+      if (!user) { location.href = '/login.html?next=/discover.html'; return; }
+      try { const r = await QS.api('POST', `/api/quizzes/${c.dataset.copy}/duplicate`); QS.toast('Copied to your quizzes'); location.href = '/editor.html?id=' + r.quiz.id; }
+      catch (ex) { QS.toast(ex.message, true); }
+    }
+  });
+  load();
+})();
+</script>
+</body>
+</html>

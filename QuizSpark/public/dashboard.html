@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard — QuizSpark</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/css/app.css">
+<style>
+  .hello { display: flex; align-items: center; gap: 16px; }
+  .hello .av { width: 56px; height: 56px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-size: 1.2rem; font-weight: 800; }
+  .quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 28px; }
+  .quick a { text-decoration: none; color: var(--ink); display: flex; gap: 14px; align-items: center; }
+  .quick a:hover { transform: translateY(-2px); }
+  .quick a { transition: transform .12s; }
+  .quick .ic { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; font-size: 1.6rem; color: #fff; flex: none; }
+  .section-title { display: flex; align-items: center; gap: 10px; margin: 6px 0 14px; }
+  .section-title h2 { margin: 0; font-size: 1.2rem; }
+  .menu { position: relative; }
+  .menu-pop { position: absolute; right: 0; bottom: 44px; background: #fff; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.18); padding: 6px; min-width: 160px; z-index: 5; }
+  .menu-pop button { display: block; width: 100%; text-align: left; font: inherit; font-weight: 700; padding: 10px 12px; border: 0; background: none; border-radius: 8px; cursor: pointer; }
+  .menu-pop button:hover { background: var(--soft); }
+  .menu-pop button.del { color: var(--danger); }
+  .code { font-family: ui-monospace, Menlo, monospace; font-weight: 800; letter-spacing: .08em; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  @media (max-width: 860px) { .two { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main class="wrap page">
+  <div class="page-head">
+    <div class="hello"><div class="av" id="h-av"></div><div><p class="muted" style="margin:0">Welcome back</p><h1 id="h-name"></h1></div></div>
+    <div class="spacer"></div>
+    <a class="btn" href="/editor.html">＋ New quiz</a>
+  </div>
+
+  <div class="tabs" role="tablist" id="tabs">
+    <button data-tab="overview">Overview</button>
+    <button data-tab="quizzes">My quizzes</button>
+    <button data-tab="challenges">Challenges</button>
+    <button data-tab="reports">Reports</button>
+    <button data-tab="hosts" id="hosts-tab" class="hidden">Hosts</button>
+    <button data-tab="profile">Profile</button>
+  </div>
+
+  <section data-panel="overview">
+    <div class="quick">
+      <a class="card" href="/editor.html"><span class="ic" style="background:var(--spark)">✏️</span><span><b>Create a quiz</b><br><span class="small muted">Type or paste questions</span></span></a>
+      <a class="card" href="#quizzes"><span class="ic" style="background:var(--violet)">📺</span><span><b>Host a live game</b><br><span class="small muted">Pick a quiz, show the PIN</span></span></a>
+      <a class="card" href="/discover.html"><span class="ic" style="background:#2f80ed">📚</span><span><b>Quiz library</b><br><span class="small muted">Ready-made quizzes</span></span></a>
+      <a class="card" href="#reports"><span class="ic" style="background:var(--teal)">📊</span><span><b>Reports</b><br><span class="small muted">Who won, what was hard</span></span></a>
+    </div>
+    <div class="stats" id="creator-stats"></div>
+    <div class="two">
+      <div>
+        <div class="section-title"><h2>Recent quizzes</h2><div class="spacer"></div><a class="btn ghost sm" href="#quizzes">All ➜</a></div>
+        <div id="recent-quizzes"></div>
+      </div>
+      <div>
+        <div class="section-title"><h2>Recent games</h2><div class="spacer"></div><a class="btn ghost sm" href="#reports">All ➜</a></div>
+        <div id="recent-results"></div>
+      </div>
+    </div>
+  </section>
+
+  <section data-panel="quizzes" class="hidden">
+    <div class="row" style="margin-bottom:16px">
+      <input class="input" id="quiz-search" placeholder="Search your quizzes…" style="max-width:320px;margin:0" aria-label="Search your quizzes">
+      <div class="spacer"></div>
+      <button class="btn secondary" id="paste-new">📋 Paste questions</button>
+      <a class="btn" href="/editor.html">＋ New quiz</a>
+    </div>
+    <div class="grid" id="quiz-grid"></div>
+  </section>
+
+  <section data-panel="challenges" class="hidden">
+    <p class="muted">Challenges let players finish a quiz on their own time. Create one from any quiz with the 🏁 button.</p>
+    <div id="challenge-list"></div>
+  </section>
+
+  <section data-panel="reports" class="hidden">
+    <div id="report-list"></div>
+  </section>
+
+  <section data-panel="hosts" class="hidden">
+    <div class="card" style="margin-bottom:20px">
+      <h2>Invite a host</h2>
+      <p class="muted">Make a sign-up link and send it to someone (a leader or teacher). They create their own account and can make and host their own games. Each link works once. Players never need a link — only hosts.</p>
+      <div class="row"><input class="input" id="inv-note" maxlength="60" placeholder="Who is it for? (optional, e.g. Chief Ali)" style="max-width:340px;margin:0"><button class="btn" id="inv-make">＋ Make invite link</button></div>
+    </div>
+    <div class="section-title"><h2>Invite links not used yet</h2></div>
+    <div id="inv-list" style="margin-bottom:24px"></div>
+    <div class="section-title"><h2>Hosts</h2></div>
+    <div id="host-list"></div>
+  </section>
+
+  <section data-panel="profile" class="hidden">
+    <div class="two">
+      <form class="card" id="profile-form">
+        <h2>Your profile</h2>
+        <label class="field">Name players see<input class="input" id="p-name" maxlength="40"></label>
+        <div class="field" style="margin-bottom:6px">Avatar</div>
+        <div id="p-avatars" class="hidden"></div>
+        <button class="btn" style="margin-top:18px">Save profile</button>
+      </form>
+      <form class="card" id="pw-form">
+        <h2>Change password</h2>
+        <label class="field">Current password<input class="input" type="password" id="pw-cur" autocomplete="current-password"></label>
+        <label class="field">New password <span class="hint">At least 6 characters</span><input class="input" type="password" id="pw-new" autocomplete="new-password"></label>
+        <button class="btn secondary">Change password</button>
+        <hr style="border:0;border-top:1px solid var(--line);margin:24px 0">
+        <p class="muted small" id="p-username"></p>
+        <button type="button" class="btn danger" id="logout">Log out</button>
+      </form>
+    </div>
+  </section>
+</main>
+
+<script src="/js/character.js"></script>
+<script src="/js/common.js"></script>
+<script>
+(async function () {
+  await QS.nav('dashboard');
+  let user;
+  try { user = await QS.requireUser(); } catch (e) { return; }
+  const esc = QS.esc;
+
+  function paintHello() {
+    QS.$('#h-av').textContent = QS.initials(user.displayName);
+    QS.$('#h-name').textContent = user.displayName;
+  }
+  paintHello();
+
+  /* ---------- tabs ---------- */
+  const loaded = {};
+  function show(tab) {
+    if (!QS.$(`[data-panel="${tab}"]`)) tab = 'overview';
+    QS.$$('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+    QS.$$('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== tab));
+    if (!loaded[tab] && loaders[tab]) { loaded[tab] = true; loaders[tab](); }
+  }
+  QS.$('#tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) location.hash = b.dataset.tab; };
+  window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+
+  const stat = (num, lbl) => `<div class="stat"><div class="num">${num}</div><div class="lbl">${lbl}</div></div>`;
+  const empty = (big, title, text, action) => `<div class="empty"><div class="big">${big}</div><h3>${title}</h3><p class="muted">${text}</p>${action || ''}</div>`;
+
+  function resultRow(h) {
+    const kind = { live: 'Live game', challenge: 'Challenge', practice: 'Solo practice' }[h.kind] || '';
+    const place = h.rank ? `#${h.rank}${h.players ? ' of ' + h.players : ''}` : '';
+    const acc = h.gradable ? Math.round((h.correct / h.gradable) * 100) + '% correct' : '';
+    return `<div class="list-row"><div class="em">${esc(h.emoji || '🎯')}</div>
+      <div class="main"><b>${esc(h.title)}</b><span class="small muted">${kind} · ${QS.when(h.at)}${acc ? ' · ' + acc : ''}</span></div>
+      <div style="text-align:right"><b>${QS.num(h.score)}</b><div class="small muted">${place || 'points'}</div></div></div>`;
+  }
+
+  /* ---------- quizzes ---------- */
+  let quizzes = [];
+  async function loadQuizzes() {
+    quizzes = (await QS.api('GET', '/api/quizzes/mine')).quizzes;
+    paintQuizzes();
+  }
+  function quizActions(q) {
+    const ready = !q.problems;
+    return `${ready ? `<button class="btn sm" data-act="host" data-id="${q.id}">▶ Host</button>
+      <button class="btn teal sm" data-act="challenge" data-id="${q.id}" title="Send as a challenge">🏁</button>` : `<span class="pill warn">Needs ${q.problems} fix${q.problems > 1 ? 'es' : ''}</span>`}
+      <a class="btn secondary sm" href="/editor.html?id=${q.id}">Edit</a>
+      <div class="menu"><button class="btn ghost sm" data-act="menu" data-id="${q.id}" aria-label="More actions">⋯</button></div>`;
+  }
+  function paintQuizzes() {
+    const term = QS.$('#quiz-search').value.trim().toLowerCase();
+    const list = quizzes.filter((q) => !term || q.title.toLowerCase().includes(term));
+    QS.$('#quiz-grid').innerHTML = list.length ? list.map((q) => QS.quizCard(q, quizActions(q))).join('')
+      : empty('📝', quizzes.length ? 'No quizzes match' : 'No quizzes yet', quizzes.length ? 'Try another word.' : 'Create your first quiz, or copy one from Discover.', quizzes.length ? '' : '<a class="btn" href="/editor.html">Create a quiz</a>');
+    if (!list.length) QS.$('#quiz-grid').style.display = 'block'; else QS.$('#quiz-grid').style.display = '';
+    QS.$('#recent-quizzes').innerHTML = quizzes.length ? `<div class="list">${quizzes.slice(0, 4).map((q) => `
+      <div class="list-row"><div class="em" style="background:${esc(q.color)}">${esc(q.emoji)}</div>
+      <a class="main" href="/editor.html?id=${q.id}"><b>${esc(q.title)}</b><span class="small muted">${q.questionCount} questions · edited ${QS.when(q.updatedAt)}</span></a>
+      ${q.problems ? '<span class="pill warn">Draft</span>' : `<button class="btn sm" data-act="host" data-id="${q.id}">▶ Host</button>`}</div>`).join('')}</div>`
+      : empty('✏️', 'Nothing here yet', 'Your quizzes will show up here.', '<a class="btn sm" href="/editor.html">Create a quiz</a>');
+  }
+  QS.$('#quiz-search').addEventListener('input', paintQuizzes);
+
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b) { QS.$$('.menu-pop').forEach((m) => m.remove()); return; }
+    const id = b.dataset.id;
+    if (b.dataset.act === 'host') QS.hostQuiz(id);
+    if (b.dataset.act === 'challenge') QS.challengeQuiz(id);
+    if (b.dataset.act === 'menu') {
+      QS.$$('.menu-pop').forEach((m) => m.remove());
+      const pop = document.createElement('div');
+      pop.className = 'menu-pop';
+      pop.innerHTML = `<button data-act="practice" data-id="${id}">🎯 Play solo</button><button data-act="dup" data-id="${id}">📄 Duplicate</button><button class="del" data-act="del" data-id="${id}">🗑 Delete</button>`;
+      b.parentElement.appendChild(pop);
+      e.stopPropagation();
+    }
+    if (b.dataset.act === 'practice') location.href = '/challenge.html?practice=' + id;
+    if (b.dataset.act === 'dup') {
+      try { await QS.api('POST', `/api/quizzes/${id}/duplicate`); QS.toast('Copy made'); loadQuizzes(); } catch (ex) { QS.toast(ex.message, true); }
+    }
+    if (b.dataset.act === 'del') {
+      const q = quizzes.find((x) => x.id === id);
+      if (await QS.confirm('Delete this quiz?', `"${q ? q.title : ''}" will be gone for good. Reports from past games stay.`, 'Delete', true)) {
+        try { await QS.api('DELETE', '/api/quizzes/' + id); QS.toast('Quiz deleted'); loadQuizzes(); } catch (ex) { QS.toast(ex.message, true); }
+      }
+    }
+  });
+
+  QS.$('#paste-new').onclick = () => { location.href = '/editor.html?paste=1'; };
+
+  /* ---------- loaders ---------- */
+  const loaders = {
+    async overview() {
+      const d = await QS.api('GET', '/api/dashboard');
+      QS.$('#creator-stats').innerHTML = stat(d.creator.quizzes, 'Quizzes') + stat(d.creator.questions, 'Questions written') + stat(d.creator.games, 'Live games hosted') + stat(d.creator.challenges, 'Challenges') + stat(QS.num(d.creator.playersReached), 'Players reached');
+      const { reports } = await QS.api('GET', '/api/reports');
+      QS.$('#recent-results').innerHTML = reports.length ? `<div class="list">${reports.slice(0, 4).map((r) => `<div class="list-row"><div class="em">${esc(r.emoji)}</div>
+        <a class="main" href="/report.html?id=${r.id}"><b>${esc(r.title)}</b><span class="small muted">${QS.when(r.endedAt)} · ${r.players} player${r.players === 1 ? '' : 's'}${r.winner ? ' · 🏆 ' + esc(r.winner) : ''}</span></a></div>`).join('')}</div>`
+        : empty('🎮', 'No games yet', 'Host a quiz and its results land here.', '<a class="btn sm" href="#quizzes">Host a quiz</a>');
+      if (!loaded.quizzes) { loaded.quizzes = true; loadQuizzes(); }
+    },
+    quizzes: loadQuizzes,
+    async challenges() {
+      const { challenges } = await QS.api('GET', '/api/challenges/mine');
+      QS.$('#challenge-list').innerHTML = challenges.length ? `<div class="list">${challenges.map((c) => `
+        <div class="list-row"><div class="em">${esc(c.emoji)}</div>
+          <div class="main"><b>${esc(c.title)}</b><span class="small muted">Code <span class="code">${c.code}</span> · ${c.attempts} attempt${c.attempts === 1 ? '' : 's'} · ${c.deadline ? (c.isOpen ? 'closes ' : 'closed ') + new Date(c.deadline).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'no end date'}</span></div>
+          <span class="pill ${c.isOpen ? 'ok' : 'off'}">${c.isOpen ? 'Open' : 'Closed'}</span>
+          <button class="btn secondary sm" data-share="${c.code}">Share</button>
+          <a class="btn secondary sm" href="/report.html?id=${c.reportId}">Results</a>
+          <button class="btn ghost sm" data-toggle="${c.code}" data-open="${c.isOpen ? 1 : 0}">${c.isOpen ? 'Close' : 'Reopen'}</button>
+        </div>`).join('')}</div>`
+        : empty('🏁', 'No challenges yet', 'Open My quizzes and press 🏁 on a quiz to send it as a challenge.', '<a class="btn sm" href="#quizzes">My quizzes</a>');
+    },
+    async reports() {
+      const { reports } = await QS.api('GET', '/api/reports');
+      QS.$('#report-list').innerHTML = reports.length ? `<div class="list">${reports.map((r) => `
+        <div class="list-row"><div class="em">${esc(r.emoji)}</div>
+          <a class="main" href="/report.html?id=${r.id}"><b>${esc(r.title)}</b><span class="small muted">${r.kind === 'live' ? 'Live game' : 'Challenge ' + (r.code || '')} · ${QS.when(r.endedAt)} · ${r.players} player${r.players === 1 ? '' : 's'}${r.winner ? ' · 🏆 ' + esc(r.winner) : ''}</span></a>
+          ${r.accuracy == null ? '' : `<span class="pill ${r.accuracy >= 70 ? 'ok' : r.accuracy >= 40 ? 'warn' : ''}">${r.accuracy}% correct</span>`}
+          <a class="btn secondary sm" href="/report.html?id=${r.id}">Open</a>
+        </div>`).join('')}</div>`
+        : empty('📊', 'No reports yet', 'After you host a game or run a challenge, its results show up here.');
+    },
+    async hosts() {
+      const { hosts, invites } = await QS.api('GET', '/api/invites');
+      const link = (c) => location.origin + '/login.html?invite=' + c;
+      QS.$('#inv-list').innerHTML = invites.length ? `<div class="list">${invites.map((i) => `<div class="list-row"><div class="em">✉️</div>
+        <div class="main"><b>${esc(i.note || 'Invite link')}</b><span class="small muted" style="word-break:break-all">${esc(link(i.code))}</span></div>
+        <button class="btn sm" data-inv-copy="${i.code}">Copy link</button><button class="btn ghost sm" data-inv-del="${i.code}" style="color:var(--danger)">Cancel</button></div>`).join('')}</div>`
+        : '<p class="muted">No open invite links.</p>';
+      QS.$('#host-list').innerHTML = hosts.length ? `<div class="list">${hosts.map((h) => `<div class="list-row"><div class="em" style="background:var(--ink);color:#fff;font-size:.85rem;font-weight:800">${esc(QS.initials(h.displayName))}</div>
+        <div class="main"><b>${esc(h.displayName)}</b><span class="small muted">@${esc(h.username)} · joined ${QS.when(h.createdAt)} · ${h.quizzes} quiz${h.quizzes === 1 ? '' : 'zes'}</span></div>
+        <span class="pill ${h.disabled ? 'off' : 'ok'}">${h.disabled ? 'Turned off' : 'Active'}</span>
+        <button class="btn ${h.disabled ? 'secondary' : 'ghost'} sm" data-host-toggle="${h.id}" data-off="${h.disabled ? 1 : 0}">${h.disabled ? 'Turn back on' : 'Turn off'}</button></div>`).join('')}</div>`
+        : '<p class="muted">No other hosts yet. Make an invite link above.</p>';
+    },
+    profile() {
+      QS.$('#p-name').value = user.displayName;
+      QS.$('#p-username').textContent = 'Logged in as @' + user.username;
+      QS.avatarPicker(QS.$('#p-avatars'), user.avatar, (a) => { user.avatar = a; });
+    },
+  };
+  if (user.isOwner) QS.$('#hosts-tab').classList.remove('hidden');
+  QS.$('#inv-make').onclick = async () => {
+    try {
+      const r = await QS.api('POST', '/api/invites', { note: QS.$('#inv-note').value });
+      QS.$('#inv-note').value = '';
+      await QS.copy(location.origin + '/login.html?invite=' + r.invite.code);
+      loaders.hosts();
+    } catch (ex) { QS.toast(ex.message, true); }
+  };
+  QS.$('[data-panel="hosts"]').addEventListener('click', async (e) => {
+    const c = e.target.closest('[data-inv-copy]');
+    if (c) QS.copy(location.origin + '/login.html?invite=' + c.dataset.invCopy);
+    const d = e.target.closest('[data-inv-del]');
+    if (d) { await QS.api('DELETE', '/api/invites/' + d.dataset.invDel); loaders.hosts(); }
+    const t = e.target.closest('[data-host-toggle]');
+    if (t) {
+      const off = t.dataset.off === '0';
+      if (off && !(await QS.confirm('Turn off this host?', 'They are logged out and cannot log in until you turn them back on. Their quizzes and reports stay.', 'Turn off', true))) return;
+      try { await QS.api('POST', `/api/hosts/${t.dataset.hostToggle}/access`, { disabled: off }); loaders.hosts(); } catch (ex) { QS.toast(ex.message, true); }
+    }
+  });
+
+  QS.$('#challenge-list').addEventListener('click', async (e) => {
+    const s = e.target.closest('[data-share]');
+    if (s) QS.shareChallenge(s.dataset.share);
+    const t = e.target.closest('[data-toggle]');
+    if (t) {
+      try { await QS.api('POST', `/api/challenges/${t.dataset.toggle}/close`, { reopen: t.dataset.open === '0' }); loaders.challenges(); }
+      catch (ex) { QS.toast(ex.message, true); }
+    }
+  });
+
+  QS.$('#profile-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const r = await QS.api('PUT', '/api/me', { displayName: QS.$('#p-name').value, avatar: user.avatar });
+      user = r.user; paintHello(); QS.toast('Profile saved');
+    } catch (ex) { QS.toast(ex.message, true); }
+  });
+  QS.$('#pw-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await QS.api('PUT', '/api/me', { currentPassword: QS.$('#pw-cur').value, newPassword: QS.$('#pw-new').value });
+      QS.$('#pw-cur').value = ''; QS.$('#pw-new').value = '';
+      QS.toast('Password changed');
+    } catch (ex) { QS.toast(ex.message, true); }
+  });
+  QS.$('#logout').onclick = async () => { await QS.api('POST', '/api/auth/logout'); location.href = '/'; };
+
+  show(location.hash.slice(1) || 'overview');
+})();
+</script>
+</body>
+</html>

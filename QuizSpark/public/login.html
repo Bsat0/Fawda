@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log in — QuizSpark</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/css/app.css">
+<style>
+  .auth { max-width: 460px; margin: 40px auto; }
+  .switch { display: grid; grid-template-columns: 1fr 1fr; background: var(--soft); border-radius: 14px; padding: 5px; margin-bottom: 20px; }
+  .switch button { font: inherit; font-weight: 800; border: 0; background: none; padding: 11px; border-radius: 10px; cursor: pointer; color: var(--muted); }
+  .switch button.on { background: #fff; color: var(--ink); box-shadow: var(--shadow); }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="auth">
+    <div class="card">
+      <h2 class="center" id="heading">Host login</h2>
+      <p class="center muted small" id="subhead"></p>
+      <form id="form" novalidate>
+        <div id="err" class="error-box hidden" role="alert"></div>
+        <div id="reg-only" class="hidden">
+          <label class="field">Your name <span class="hint">Shown to players, e.g. "Chief Raed"</span>
+            <input class="input" id="displayName" maxlength="40" autocomplete="name">
+          </label>
+        </div>
+        <label class="field">Username
+          <input class="input" id="username" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        </label>
+        <label class="field">Password <span class="hint" id="pw-hint">At least 6 characters</span>
+          <input class="input" id="password" type="password" autocomplete="current-password" required>
+        </label>
+        <div id="reg-avatar" class="hidden">
+          <div class="field" style="margin-bottom:6px">Pick an avatar</div>
+          <div id="avatars"></div>
+        </div>
+        <button class="btn block lg" id="submit" style="margin-top:18px">Log in</button>
+      </form>
+    </div>
+    <p class="center muted small" style="margin-top:16px">Just playing? You don't need an account — <a href="/">enter the game PIN here</a>.</p>
+  </div>
+</main>
+<script src="/js/character.js"></script>
+<script src="/js/common.js"></script>
+<script>
+(async function () {
+  await QS.nav('');
+  const next = QS.param('next') || '/dashboard.html';
+  const safeNext = next.startsWith('/') && !next.startsWith('//') ? next : '/dashboard.html';
+  const { user } = await QS.me();
+  if (user) { location.href = safeNext; return; }
+
+  const { setupNeeded } = await QS.me();
+  const invite = QS.param('invite') || '';
+  let inviteOk = false;
+  if (invite) { try { inviteOk = (await QS.api('GET', '/api/invites/' + encodeURIComponent(invite) + '/check')).valid; } catch (e) { /* */ } }
+  let mode = setupNeeded || inviteOk ? 'register' : 'login';
+  let avatar = QS.AVATARS[Math.floor(Math.random() * 12)];
+  QS.avatarPicker(QS.$('#avatars'), avatar, (a) => { avatar = a; });
+
+  function setMode(m) {
+    mode = m;
+    QS.$('#heading').textContent = m === 'login' ? 'Host login' : setupNeeded ? 'Set up your owner account' : 'Create your host account';
+    QS.$('#subhead').textContent = m === 'login'
+      ? (invite && !inviteOk ? 'That invite link was already used or turned off. Ask the owner for a new one.' : 'Only hosts log in here. Hosts get an invite link from the owner.')
+      : setupNeeded ? 'You are the first one here, so you become the owner. You can invite other hosts later.' : 'You were invited to host games on QuizSpark.';
+    QS.$('#reg-only').classList.toggle('hidden', m !== 'register');
+    
+    QS.$('#pw-hint').classList.toggle('hidden', m !== 'register');
+    QS.$('#password').autocomplete = m === 'register' ? 'new-password' : 'current-password';
+    QS.$('#submit').textContent = m === 'register' ? 'Create my account' : 'Log in';
+    QS.$('#err').classList.add('hidden');
+    document.title = (m === 'register' ? 'Create account' : 'Log in') + ' — QuizSpark';
+  }
+  setMode(mode);
+
+  QS.$('#form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = QS.$('#err');
+    const body = { username: QS.$('#username').value.trim(), password: QS.$('#password').value };
+    if (!body.username || !body.password) { err.textContent = 'Fill in your username and password.'; err.classList.remove('hidden'); return; }
+    if (mode === 'register') { body.displayName = QS.$('#displayName').value.trim(); body.avatar = avatar; body.invite = invite; }
+    QS.$('#submit').disabled = true;
+    try {
+      await QS.api('POST', mode === 'register' ? '/api/auth/register' : '/api/auth/login', body);
+      location.href = safeNext;
+    } catch (ex) {
+      err.textContent = ex.message; err.classList.remove('hidden');
+      QS.$('#submit').disabled = false;
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz editor — QuizSpark</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/css/app.css">
+<style>
+  body { background: #f4efe7; }
+  .ebar { position: sticky; top: 0; z-index: 20; background: #fff; border-bottom: 1px solid var(--line); }
+  .ebar .wrap { max-width: none; display: flex; align-items: center; gap: 10px; height: 68px; }
+  .ebar .title-btn { font: inherit; font-weight: 900; font-size: 1.1rem; border: 2px solid transparent; background: var(--soft); border-radius: 12px; padding: 9px 14px; cursor: pointer; max-width: 36vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+  .ebar .title-btn:hover { border-color: var(--line); }
+  .status { font-size: .85rem; color: var(--muted); font-weight: 700; white-space: nowrap; }
+  .layout { display: grid; grid-template-columns: 260px 1fr; min-height: calc(100vh - 68px); }
+  .side { background: #fff; border-right: 1px solid var(--line); padding: 14px; overflow-y: auto; max-height: calc(100vh - 68px); position: sticky; top: 68px; }
+  .qitem { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border-radius: 12px; cursor: pointer; border: 2px solid transparent; margin-bottom: 6px; background: #faf7f2; }
+  .qitem:hover { background: var(--soft); }
+  .qitem.on { border-color: var(--spark); background: var(--accent-soft); }
+  .qitem .n { font-weight: 900; color: var(--muted); min-width: 20px; }
+  .qitem .t { font-weight: 700; font-size: .9rem; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; flex: 1; }
+  .qitem .t.empty { color: var(--danger); font-style: italic; }
+  .qitem .ty { font-size: .75rem; color: var(--muted); font-weight: 800; }
+  .qitem .warn { color: var(--danger); }
+  .main { padding: 24px clamp(16px, 4vw, 48px) 80px; min-width: 0; }
+  .types { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .types button { font: inherit; font-weight: 800; padding: 10px 14px; border-radius: 12px; border: 2px solid var(--line); background: #fff; cursor: pointer; color: var(--ink-2); }
+  .types button.on { border-color: var(--ink); background: var(--ink); color: #fff; }
+  .qtext { font-size: clamp(1.2rem, 2.4vw, 1.7rem); font-weight: 800; text-align: center; min-height: 110px; border-radius: 18px; padding: 20px; }
+  .opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+  .opt { min-width: 0; display: flex; align-items: center; gap: 10px; border-radius: 16px; padding: 10px 12px; background: var(--c); box-shadow: inset 0 -5px 0 rgba(0,0,0,.15); }
+  .opt .shape { width: 40px; height: 40px; border-radius: 10px; background: rgba(255,255,255,.22); display: grid; place-items: center; color: #fff; font-size: 1.2rem; flex: none; }
+  .opt input[type=text] { flex: 1; min-width: 0; font: inherit; font-weight: 800; font-size: 1.05rem; padding: 12px; border-radius: 10px; border: 0; background: rgba(255,255,255,.95); color: var(--ink); }
+  .opt input[type=text]:read-only { background: transparent; color: #fff; }
+  .correct-toggle { width: 44px; height: 44px; flex: none; border-radius: 50%; border: 3px solid #fff; background: transparent; color: transparent; font-size: 1.3rem; font-weight: 900; cursor: pointer; display: grid; place-items: center; }
+  .correct-toggle.on { background: #fff; color: var(--ok); }
+  .opt .rm { color: #fff; background: rgba(0,0,0,.15); border: 0; border-radius: 8px; width: 32px; height: 32px; cursor: pointer; font-size: 1rem; flex: none; }
+  .settings-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 22px; }
+  .q-tools { display: flex; gap: 8px; margin-top: 22px; flex-wrap: wrap; }
+  .accepted { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; max-width: 560px; margin-left: auto; margin-right: auto; }
+  .accepted .line { display: flex; gap: 8px; }
+  .accepted .line input { margin: 0; }
+  .problems { background: #fff1d6; color: #6b4600; border-radius: 12px; padding: 10px 14px; font-weight: 700; font-size: .9rem; margin-bottom: 16px; }
+  .problems ul { margin: 6px 0 0; padding-left: 20px; }
+  .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+  .swatches button { width: 36px; height: 36px; border-radius: 10px; border: 3px solid transparent; cursor: pointer; }
+  .swatches button.on { border-color: var(--ink); }
+  .emojis { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+  .emojis button { font-size: 1.4rem; height: 44px; border-radius: 10px; border: 2px solid var(--line); background: #fff; cursor: pointer; }
+  .emojis button.on { border-color: var(--spark); background: var(--accent-soft); }
+  .help-code { background: var(--soft); border-radius: 12px; padding: 12px 14px; font-family: ui-monospace, Menlo, monospace; font-size: .85rem; white-space: pre; overflow-x: auto; }
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; }
+    .side { position: static; max-height: none; display: flex; gap: 8px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+    .side .qitem { min-width: 160px; margin: 0; }
+    .side .add-wrap { min-width: 150px; }
+    .opts { grid-template-columns: 1fr; }
+    .ebar .status { display: none; }
+  }
+</style>
+</head>
+<body>
+<header class="ebar">
+  <div class="wrap">
+    <a href="/dashboard.html#quizzes" class="icon-btn" aria-label="Back to dashboard" style="display:grid;place-items:center;text-decoration:none">←</a>
+    <button class="title-btn" id="title-btn" title="Quiz settings">Untitled quiz</button>
+    <span class="status" id="status"></span>
+    <div class="spacer"></div>
+    <button class="btn secondary sm" id="settings-btn">⚙️ <span class="btn-label">Settings</span></button>
+    <button class="btn secondary sm" id="paste-btn">📋 <span class="btn-label">Paste</span></button>
+    <button class="btn teal sm" id="test-btn" title="Play it yourself">🎯 <span class="btn-label">Try</span></button>
+    <button class="btn sm" id="host-btn">▶ Host</button>
+  </div>
+</header>
+<div class="layout">
+  <aside class="side" id="side" aria-label="Questions"></aside>
+  <main class="main" id="main"></main>
+</div>
+
+<script src="/js/character.js"></script>
+<script src="/js/common.js"></script>
+<script>
+(async function () {
+  let user;
+  try { user = await QS.requireUser(); } catch (e) { return; }
+  const { categories, times } = await QS.me();
+  const esc = QS.esc;
+  const TYPES = { quiz: ['🔠', 'Multiple choice'], truefalse: ['✅', 'True or false'], type: ['⌨️', 'Type answer'], poll: ['📊', 'Poll (no points)'] };
+
+  const blankQ = (type) => ({ id: Math.random().toString(36).slice(2, 10), type: type || 'quiz', text: '', image: '', time: type === 'truefalse' ? 10 : 20, points: type === 'poll' ? 0 : 1, options: ['', '', '', ''], correct: [], answers: [''] });
+
+  let quiz = { id: QS.param('id'), title: 'Untitled quiz', description: '', category: 'General', emoji: '🎯', color: QS.COLORS[Math.floor(Math.random() * QS.COLORS.length)], visibility: 'private', questions: [blankQ()] };
+  let problems = [];
+  let sel = 0;
+
+  if (quiz.id) {
+    try {
+      const r = await QS.api('GET', '/api/quizzes/' + quiz.id);
+      if (!r.quiz.mine) throw new Error('You can only edit your own quizzes.');
+      quiz = Object.assign(quiz, r.quiz);
+      quiz.questions = quiz.questions.length ? quiz.questions.map(fill) : [blankQ()];
+      problems = r.quiz.problems;
+    } catch (e) { QS.toast(e.message, true); setTimeout(() => (location.href = '/dashboard.html#quizzes'), 1500); return; }
+  }
+  function fill(q) {
+    const b = blankQ(q.type);
+    const out = Object.assign(b, JSON.parse(JSON.stringify(q)));
+    if (out.type === 'quiz' || out.type === 'poll') { while (out.options.length < 2) out.options.push(''); }
+    if (!out.answers || !out.answers.length) out.answers = [''];
+    return out;
+  }
+
+  /* ---------- saving ---------- */
+  let dirty = false, saving = false, saveTimer = null;
+  const status = (t) => { QS.$('#status').textContent = t; };
+  function changed() {
+    dirty = true; status('Unsaved changes');
+    clearTimeout(saveTimer); saveTimer = setTimeout(save, 900);
+  }
+  function payload() {
+    const p = JSON.parse(JSON.stringify(quiz));
+    p.questions.forEach((q) => {
+      if (q.type === 'type') { q.answers = q.answers.map((a) => a.trim()).filter(Boolean); delete q.options; delete q.correct; }
+      else delete q.answers;
+      if (q.type === 'truefalse') q.options = ['True', 'False'];
+    });
+    return p;
+  }
+  async function save() {
+    if (saving) { clearTimeout(saveTimer); saveTimer = setTimeout(save, 400); return; }
+    if (!dirty) return;
+    saving = true; status('Saving…'); dirty = false;
+    try {
+      const r = quiz.id ? await QS.api('PUT', '/api/quizzes/' + quiz.id, payload()) : await QS.api('POST', '/api/quizzes', payload());
+      if (!quiz.id) { quiz.id = r.quiz.id; history.replaceState(null, '', '/editor.html?id=' + quiz.id); }
+      problems = r.quiz.problems;
+      status('All changes saved ✓');
+      paintProblems(); paintSide();
+    } catch (e) { dirty = true; status('Not saved — ' + e.message); }
+    saving = false;
+  }
+  window.addEventListener('beforeunload', (e) => { if (dirty || saving) { save(); e.preventDefault(); e.returnValue = ''; } });
+  document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); clearTimeout(saveTimer); dirty = true; save(); } });
+
+  /* ---------- side list ---------- */
+  function qProblem(q) {
+    if (!q.text.trim()) return true;
+    if (q.type === 'quiz') return q.options.filter((o) => o.trim()).length < 2 || !q.correct.some((c) => (q.options[c] || '').trim());
+    if (q.type === 'poll') return q.options.filter((o) => o.trim()).length < 2;
+    if (q.type === 'type') return !q.answers.some((a) => a.trim());
+    return false;
+  }
+  function paintSide() {
+    QS.$('#side').innerHTML = quiz.questions.map((q, i) => `
+      <div class="qitem ${i === sel ? 'on' : ''}" data-i="${i}" tabindex="0" role="button" aria-label="Question ${i + 1}">
+        <span class="n">${i + 1}</span>
+        <div style="flex:1;min-width:0"><div class="t ${q.text.trim() ? '' : 'empty'}">${esc(q.text.trim() || 'Empty question')}</div>
+        <div class="ty">${TYPES[q.type][0]} ${TYPES[q.type][1]} · ${q.time}s ${qProblem(q) ? '<span class="warn">· needs work</span>' : ''}</div></div>
+      </div>`).join('') + `<div class="add-wrap"><button class="btn block sm" id="add-q" style="margin-top:6px">＋ Add question</button></div>`;
+  }
+  QS.$('#side').addEventListener('click', (e) => {
+    if (e.target.closest('#add-q')) return addQuestion();
+    const it = e.target.closest('.qitem');
+    if (it) { sel = Number(it.dataset.i); paintSide(); paintMain(); }
+  });
+  QS.$('#side').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.classList.contains('qitem')) e.target.click(); });
+
+  function addQuestion() {
+    const last = quiz.questions[quiz.questions.length - 1];
+    const q = blankQ(last ? last.type : 'quiz');
+    if (last) q.time = last.time;
+    quiz.questions.push(q);
+    sel = quiz.questions.length - 1;
+    paintSide(); paintMain(); changed();
+    setTimeout(() => { const t = QS.$('#q-text'); if (t) t.focus(); }, 30);
+  }
+
+  /* ---------- main editor ---------- */
+  function paintProblems() {
+    const box = QS.$('#problems');
+    if (!box) return;
+    box.innerHTML = problems.length ? `<div class="problems">Before you can host this quiz:<ul>${problems.slice(0, 4).map((p) => `<li>${esc(p)}</li>`).join('')}${problems.length > 4 ? `<li>…and ${problems.length - 4} more</li>` : ''}</ul></div>` : '';
+    QS.$('#host-btn').disabled = !!problems.length || !quiz.id;
+    QS.$('#test-btn').disabled = !!problems.length || !quiz.id;
+  }
+
+  function paintMain() {
+    const q = quiz.questions[sel];
+    const main = QS.$('#main');
+    let answersHtml = '';
+    if (q.type === 'quiz' || q.type === 'poll') {
+      answersHtml = `<div class="opts">${q.options.map((o, i) => `
+        <div class="opt" style="--c:var(--a${i})">
+          <span class="shape">${QS.SHAPES[i]}</span>
+          <input type="text" data-opt="${i}" value="${esc(o)}" maxlength="120" placeholder="Answer ${i + 1}${i >= 2 ? ' (optional)' : ''}" aria-label="Answer ${i + 1}">
+          ${q.type === 'quiz' ? `<button class="correct-toggle ${q.correct.includes(i) ? 'on' : ''}" data-correct="${i}" title="Mark as correct" aria-label="Mark answer ${i + 1} as correct" aria-pressed="${q.correct.includes(i)}">✓</button>` : ''}
+          ${q.options.length > 2 ? `<button class="rm" data-rm="${i}" aria-label="Remove answer ${i + 1}">✕</button>` : ''}
+        </div>`).join('')}</div>
+        <div class="row" style="margin-top:12px">${q.options.length < 6 ? '<button class="btn secondary sm" id="add-opt">＋ Add answer</button>' : ''}
+        ${q.type === 'quiz' ? '<span class="small muted">Tap ✓ to mark the right answer. You can mark more than one.</span>' : '<span class="small muted">Polls collect opinions — there is no right answer.</span>'}</div>`;
+    } else if (q.type === 'truefalse') {
+      answersHtml = `<div class="opts">${['True', 'False'].map((o, i) => `
+        <div class="opt" style="--c:var(--a${i})"><span class="shape">${QS.SHAPES[i]}</span><input type="text" value="${o}" readonly tabindex="-1">
+        <button class="correct-toggle ${q.correct[0] === i ? 'on' : ''}" data-tf="${i}" aria-label="${o} is correct" aria-pressed="${q.correct[0] === i}">✓</button></div>`).join('')}</div>
+        <p class="small muted" style="margin-top:10px">Tap ✓ on the right answer.</p>`;
+    } else {
+      answersHtml = `<div class="accepted"><b>Accepted answers</b><span class="small muted">Players type their answer. Small spelling mistakes and capital letters don't matter. Add other ways to write it (e.g. "BP" and "Baden-Powell").</span>
+        ${q.answers.map((a, i) => `<div class="line"><input class="input" data-ans="${i}" value="${esc(a)}" maxlength="80" placeholder="${i ? 'Another accepted answer' : 'Correct answer'}" aria-label="Accepted answer ${i + 1}">${q.answers.length > 1 ? `<button class="icon-btn" data-rmans="${i}" aria-label="Remove">✕</button>` : ''}</div>`).join('')}
+        ${q.answers.length < 10 ? '<button class="btn secondary sm" id="add-ans" style="align-self:flex-start">＋ Another way to write it</button>' : ''}</div>`;
+    }
+
+    main.innerHTML = `
+      <div id="problems"></div>
+      <div class="types" role="radiogroup" aria-label="Question type">${Object.entries(TYPES).map(([k, [ic, lb]]) => `<button data-type="${k}" class="${q.type === k ? 'on' : ''}" role="radio" aria-checked="${q.type === k}">${ic} ${lb}</button>`).join('')}</div>
+      <textarea class="input qtext" id="q-text" maxlength="300" placeholder="Type your question here">${esc(q.text)}</textarea>
+      ${q.image ? `<img class="q-image" src="${esc(q.image)}" alt="" style="margin-top:14px;max-height:220px" onerror="this.style.display='none'">` : ''}
+      ${answersHtml}
+      <div class="settings-row">
+        <label class="field">⏱ Time limit<select class="input" id="q-time">${times.map((t) => `<option value="${t}" ${t === q.time ? 'selected' : ''}>${t < 60 ? t + ' seconds' : t / 60 + ' minute' + (t > 60 ? 's' : '')}</option>`).join('')}</select></label>
+        ${q.type === 'poll' ? '' : `<label class="field">⭐ Points<select class="input" id="q-points"><option value="1" ${q.points === 1 ? 'selected' : ''}>Standard</option><option value="2" ${q.points === 2 ? 'selected' : ''}>Double points</option><option value="0" ${q.points === 0 ? 'selected' : ''}>No points</option></select></label>`}
+        <label class="field">🖼 Picture link <span class="hint">Optional — paste an image address starting with https://</span><input class="input" id="q-image" value="${esc(q.image)}" placeholder="https://…" inputmode="url"></label>
+      </div>
+      <div class="q-tools">
+        <button class="btn secondary sm" id="q-up" ${sel === 0 ? 'disabled' : ''}>↑ Move up</button>
+        <button class="btn secondary sm" id="q-down" ${sel === quiz.questions.length - 1 ? 'disabled' : ''}>↓ Move down</button>
+        <button class="btn secondary sm" id="q-dup">📄 Duplicate</button>
+        <button class="btn ghost sm" id="q-del" style="color:var(--danger)">🗑 Delete question</button>
+        <div class="spacer"></div>
+        <button class="btn sm" id="q-add2">＋ Next question</button>
+      </div>`;
+    paintProblems();
+  }
+
+  const main = QS.$('#main');
+  main.addEventListener('input', (e) => {
+    const q = quiz.questions[sel];
+    const t = e.target;
+    if (t.id === 'q-text') q.text = t.value;
+    else if (t.dataset.opt) q.options[Number(t.dataset.opt)] = t.value;
+    else if (t.dataset.ans) q.answers[Number(t.dataset.ans)] = t.value;
+    else if (t.id === 'q-image') { q.image = t.value.trim(); }
+    else return;
+    paintSide(); changed();
+  });
+  main.addEventListener('change', (e) => {
+    const q = quiz.questions[sel];
+    if (e.target.id === 'q-time') q.time = Number(e.target.value);
+    else if (e.target.id === 'q-points') q.points = Number(e.target.value);
+    else if (e.target.id === 'q-image') { paintMain(); }
+    else return;
+    paintSide(); changed();
+  });
+  main.addEventListener('click', async (e) => {
+    const q = quiz.questions[sel];
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.type) {
+      const type = b.dataset.type;
+      if (type === q.type) return;
+      q.type = type;
+      if (type === 'truefalse') { q.correct = [0]; q.time = Math.min(q.time, 20); }
+      if (type === 'quiz' || type === 'poll') { if (!q.options || q.options.length < 2 || q.options[0] === 'True') q.options = ['', '', '', '']; if (type === 'quiz') q.correct = q.correct.filter((c) => c < q.options.length); else q.correct = []; }
+      if (type === 'type' && (!q.answers || !q.answers.length)) q.answers = [''];
+      q.points = type === 'poll' ? 0 : (q.points || 1);
+      paintMain(); paintSide(); changed(); return;
+    }
+    if (b.dataset.correct) {
+      const i = Number(b.dataset.correct);
+      q.correct = q.correct.includes(i) ? q.correct.filter((c) => c !== i) : q.correct.concat(i);
+    } else if (b.dataset.tf) q.correct = [Number(b.dataset.tf)];
+    else if (b.dataset.rm) {
+      const i = Number(b.dataset.rm);
+      q.options.splice(i, 1);
+      q.correct = q.correct.filter((c) => c !== i).map((c) => (c > i ? c - 1 : c));
+    } else if (b.dataset.rmans) q.answers.splice(Number(b.dataset.rmans), 1);
+    else if (b.id === 'add-opt') q.options.push('');
+    else if (b.id === 'add-ans') q.answers.push('');
+    else if (b.id === 'q-up' || b.id === 'q-down') {
+      const to = b.id === 'q-up' ? sel - 1 : sel + 1;
+      [quiz.questions[sel], quiz.questions[to]] = [quiz.questions[to], quiz.questions[sel]];
+      sel = to;
+    } else if (b.id === 'q-dup') {
+      const c = JSON.parse(JSON.stringify(q)); c.id = Math.random().toString(36).slice(2, 10);
+      quiz.questions.splice(sel + 1, 0, c); sel++;
+      QS.toast('Question duplicated');
+    } else if (b.id === 'q-del') {
+      if (q.text.trim() && !(await QS.confirm('Delete this question?', q.text, 'Delete', true))) return;
+      quiz.questions.splice(sel, 1);
+      if (!quiz.questions.length) quiz.questions.push(blankQ());
+      sel = Math.min(sel, quiz.questions.length - 1);
+    } else if (b.id === 'q-add2') return addQuestion();
+    else return;
+    paintMain(); paintSide(); changed();
+    if (b.id === 'add-opt') { const ins = QS.$$('[data-opt]'); ins[ins.length - 1].focus(); }
+    if (b.id === 'add-ans') { const ins = QS.$$('[data-ans]'); ins[ins.length - 1].focus(); }
+  });
+
+  /* ---------- quiz settings ---------- */
+  function paintTitle() { QS.$('#title-btn').textContent = quiz.emoji + ' ' + quiz.title; document.title = quiz.title + ' — QuizSpark editor'; }
+  function openSettings(first) {
+    QS.modal(`<h2>${first ? 'Name your quiz' : 'Quiz settings'}</h2>
+      <label class="field">Title<input class="input" id="s-title" maxlength="120" value="${esc(quiz.title === 'Untitled quiz' && first ? '' : quiz.title)}" placeholder="e.g. Knots and Lashings"></label>
+      <label class="field">Description <span class="hint">Optional</span><textarea class="input" id="s-desc" maxlength="500" rows="2">${esc(quiz.description)}</textarea></label>
+      <div class="row" style="align-items:flex-start">
+        <label class="field" style="flex:1">Category<select class="input" id="s-cat">${categories.map((c) => `<option ${c === quiz.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+        <label class="field" style="flex:1">Who can see it<select class="input" id="s-vis"><option value="private" ${quiz.visibility === 'private' ? 'selected' : ''}>Only me</option><option value="public" ${quiz.visibility === 'public' ? 'selected' : ''}>All hosts on this site</option></select></label>
+      </div>
+      <div class="field" style="margin-bottom:6px">Cover icon</div>
+      <div class="emojis" id="s-emojis">${QS.EMOJIS.map((x) => `<button type="button" class="${x === quiz.emoji ? 'on' : ''}">${x}</button>`).join('')}</div>
+      <div class="field" style="margin:14px 0 6px">Cover colour</div>
+      <div class="swatches" id="s-colors">${QS.COLORS.map((c) => `<button type="button" style="background:${c}" data-c="${c}" class="${c === quiz.color ? 'on' : ''}" aria-label="Colour ${c}"></button>`).join('')}</div>
+      <div class="row"><button class="btn" id="s-done">${first ? 'Start adding questions' : 'Done'}</button></div>`, (m, close) => {
+      let emoji = quiz.emoji, color = quiz.color;
+      m.querySelector('#s-emojis').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; emoji = b.textContent; QS.$$('#s-emojis button').forEach((x) => x.classList.toggle('on', x === b)); };
+      m.querySelector('#s-colors').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; color = b.dataset.c; QS.$$('#s-colors button').forEach((x) => x.classList.toggle('on', x === b)); };
+      m.querySelector('#s-done').onclick = () => {
+        quiz.title = m.querySelector('#s-title').value.trim() || 'Untitled quiz';
+        quiz.description = m.querySelector('#s-desc').value.trim();
+        quiz.category = m.querySelector('#s-cat').value;
+        quiz.visibility = m.querySelector('#s-vis').value;
+        quiz.emoji = emoji; quiz.color = color;
+        close(); paintTitle(); changed();
+        if (first) setTimeout(() => QS.$('#q-text').focus(), 50);
+      };
+      m.querySelector('#s-title').addEventListener('keydown', (e) => { if (e.key === 'Enter') m.querySelector('#s-done').click(); });
+    });
+  }
+  QS.$('#title-btn').onclick = () => openSettings(false);
+  QS.$('#settings-btn').onclick = () => openSettings(false);
+
+  /* ---------- paste questions ---------- */
+  function parsePasted(text) {
+    const blocks = text.replace(/\r/g, '').split(/\n\s*\n/).map((b) => b.split('\n').map((l) => l.trim()).filter(Boolean)).filter((b) => b.length);
+    return blocks.map((lines) => {
+      const text = lines[0].replace(/^(q?\d+[\.\)]|question\s*\d*[:.)])\s*/i, '').slice(0, 300);
+      const ans = lines.slice(1).map((l) => {
+        const star = /^\*|\*$|\(correct\)$/i.test(l) || /^\[x\]/i.test(l);
+        const t = l.replace(/^\*\s*|\s*\*$|\s*\(correct\)$/gi, '').replace(/^\[x\]\s*|^\[ \]\s*/i, '').replace(/^([a-f][\.\)]|[-•])\s+/i, '').trim();
+        return { t, star };
+      }).filter((a) => a.t);
+      const q = blankQ('quiz');
+      q.text = text;
+      if (!ans.length) return null;
+      if (ans.length === 1) { q.type = 'type'; q.answers = [ans[0].t]; q.time = 30; return q; }
+      const lower = ans.map((a) => a.t.toLowerCase());
+      if (ans.length === 2 && lower.includes('true') && lower.includes('false')) {
+        q.type = 'truefalse'; q.time = 10;
+        const c = ans.find((a) => a.star);
+        q.correct = [c && c.t.toLowerCase() === 'false' ? 1 : 0]; return q;
+      }
+      q.options = ans.slice(0, 6).map((a) => a.t);
+      q.correct = ans.slice(0, 6).map((a, i) => (a.star ? i : -1)).filter((i) => i >= 0);
+      if (!q.correct.length) q.type = 'poll', q.points = 0;
+      return q;
+    }).filter(Boolean);
+  }
+  function openPaste() {
+    QS.modal(`<h2>📋 Paste your questions</h2>
+      <p class="muted small">Put each question on its own line, then its answers below it. Put a <b>*</b> before the right answer. Leave an empty line between questions.</p>
+      <div class="help-code">What is the scout motto?
+*Be Prepared
+Do your best
+Always ready
+
+Which planet is red?
+Venus
+*Mars
+
+The Sun is a star.
+*True
+False</div>
+      <label class="field" style="margin-top:14px">Your questions<textarea class="input" id="paste-text" rows="9" placeholder="Paste here…"></textarea></label>
+      <p class="small muted" id="paste-preview">One answer = typed-answer question. No * = poll.</p>
+      <div class="row"><button class="btn secondary" data-cancel>Cancel</button><button class="btn" id="paste-go" disabled>Add questions</button></div>`, (m, close) => {
+      const ta = m.querySelector('#paste-text');
+      ta.oninput = () => {
+        const n = parsePasted(ta.value).length;
+        m.querySelector('#paste-preview').textContent = n ? `Found ${n} question${n > 1 ? 's' : ''}.` : 'One answer = typed-answer question. No * = poll.';
+        m.querySelector('#paste-go').disabled = !n;
+      };
+      m.querySelector('[data-cancel]').onclick = close;
+      m.querySelector('#paste-go').onclick = () => {
+        const qs = parsePasted(ta.value);
+        const onlyBlank = quiz.questions.length === 1 && !quiz.questions[0].text.trim();
+        if (onlyBlank) quiz.questions = [];
+        quiz.questions.push(...qs);
+        sel = onlyBlank ? 0 : quiz.questions.length - qs.length;
+        close(); paintSide(); paintMain(); changed();
+        QS.toast(`Added ${qs.length} question${qs.length > 1 ? 's' : ''}`);
+      };
+    });
+  }
+  QS.$('#paste-btn').onclick = openPaste;
+
+  /* ---------- host / try ---------- */
+  async function ensureSaved() { clearTimeout(saveTimer); if (dirty || !quiz.id) { dirty = true; await save(); } return !problems.length && quiz.id; }
+  QS.$('#host-btn').onclick = async () => { if (await ensureSaved()) QS.hostQuiz(quiz.id); else QS.toast('Fix the problems listed above first.', true); };
+  QS.$('#test-btn').onclick = async () => { if (await ensureSaved()) location.href = '/challenge.html?practice=' + quiz.id; else QS.toast('Fix the problems listed above first.', true); };
+
+  paintTitle(); paintSide(); paintMain();
+  if (!quiz.id) { status('Not saved yet'); if (QS.param('paste')) openPaste(); else openSettings(true); }
+  else status('All changes saved ✓');
+})();
+</script>
+</body>
+</html>

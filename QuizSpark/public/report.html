@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Report — QuizSpark</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/css/app.css">
+<style>
+  table { width: 100%; border-collapse: collapse; background: #fff; border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+  th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--line); }
+  th { font-size: .82rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); background: #faf7f2; }
+  tr:last-child td { border-bottom: 0; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: #fdfaf5; }
+  .meter { height: 8px; background: #eee6da; border-radius: 99px; overflow: hidden; min-width: 80px; }
+  .meter i { display: block; height: 100%; border-radius: 99px; }
+  .qrow { background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; margin-bottom: 14px; }
+  .qrow .head { display: flex; gap: 12px; align-items: flex-start; }
+  .qrow .n { width: 36px; height: 36px; border-radius: 10px; background: var(--soft); display: grid; place-items: center; font-weight: 900; flex: none; }
+  .dist { display: grid; gap: 6px; margin-top: 12px; }
+  .dist .d { display: grid; grid-template-columns: 26px 1fr 60px; gap: 10px; align-items: center; font-weight: 700; font-size: .92rem; }
+  .dist .d .sw { width: 26px; height: 26px; border-radius: 7px; color: #fff; display: grid; place-items: center; font-size: .8rem; }
+  .dist .track { background: var(--soft); border-radius: 8px; height: 26px; position: relative; overflow: hidden; }
+  .dist .track i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 8px; opacity: .85; }
+  .dist .track span { position: relative; padding: 0 10px; line-height: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .hard { border: 2px solid #ffd0c0; }
+</style>
+</head>
+<body>
+<main class="wrap page" id="main"><p>Loading…</p></main>
+<script src="/js/character.js"></script>
+<script src="/js/common.js"></script>
+<script>
+(async function () {
+  await QS.nav('dashboard');
+  try { await QS.requireUser(); } catch (e) { return; }
+  const esc = QS.esc;
+  const id = QS.param('id');
+  let r;
+  try { r = (await QS.api('GET', '/api/reports/' + id)).report; }
+  catch (e) { QS.$('#main').innerHTML = `<div class="empty"><div class="big">📊</div><h3>${esc(e.message)}</h3><a class="btn" href="/dashboard.html#reports">Back to reports</a></div>`; return; }
+  document.title = r.title + ' report — QuizSpark';
+
+  // For challenges, show each player's best attempt
+  let players = r.players.slice();
+  if (r.kind === 'challenge') {
+    const best = new Map();
+    players.forEach((p) => { const k = p.name.toLowerCase(); if (!best.has(k) || best.get(k).score < p.score) best.set(k, p); });
+    players = [...best.values()];
+  }
+  players.sort((a, b) => b.score - a.score);
+  const gradable = r.questions.map((q, i) => i).filter((i) => r.questions[i].type !== 'poll');
+  const correctOf = (p) => gradable.filter((i) => p.answers[i] && p.answers[i].correct).length;
+  const qStats = r.questions.map((q, i) => {
+    const ans = players.map((p) => p.answers[i]).filter(Boolean);
+    const right = ans.filter((a) => a.correct).length;
+    const answered = ans.filter((a) => a.choice !== null && a.choice !== undefined);
+    const times = answered.map((a) => a.ms).filter((x) => x != null);
+    return { q, i, right, total: players.length, pct: players.length ? Math.round((right / players.length) * 100) : 0, avgTime: times.length ? (times.reduce((s, x) => s + x, 0) / times.length / 1000).toFixed(1) : null, ans };
+  });
+  const hardest = qStats.filter((s) => s.q.type !== 'poll' && s.total).sort((a, b) => a.pct - b.pct).slice(0, Math.min(3, Math.floor(qStats.length / 3) || 1)).filter((s) => s.pct < 60).map((s) => s.i);
+  const color = (p) => (p >= 70 ? 'var(--ok)' : p >= 40 ? '#f0a500' : 'var(--danger)');
+
+  QS.$('#main').innerHTML = `
+    <div class="page-head">
+      <div><a href="/dashboard.html#reports" class="small" style="font-weight:800;text-decoration:none">← All reports</a>
+      <h1 style="margin-top:6px">${esc(r.emoji)} ${esc(r.title)}</h1>
+      <p class="muted" style="margin:0">${r.kind === 'live' ? 'Live game' : 'Challenge'} · ${new Date(r.startedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</p></div>
+      <div class="spacer"></div>
+      <a class="btn secondary" href="/api/reports/${r.id}/csv">⬇ Download spreadsheet</a>
+      <button class="btn ghost" id="del" style="color:var(--danger)">🗑 Delete</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="num">${players.length}</div><div class="lbl">Players</div></div>
+      <div class="stat"><div class="num">${r.questions.length}</div><div class="lbl">Questions</div></div>
+      <div class="stat"><div class="num">${r.accuracy == null ? '—' : r.accuracy + '%'}</div><div class="lbl">Correct answers</div></div>
+      <div class="stat"><div class="num">${players[0] ? esc(players[0].name) : '—'}</div><div class="lbl">Winner</div></div>
+    </div>
+    <div class="tabs"><button class="active" data-t="players">Players</button><button data-t="questions">Questions</button></div>
+    <section id="t-players">${players.length ? `<table><thead><tr><th>#</th><th>Player</th><th>Score</th><th>Correct</th><th style="width:30%"></th></tr></thead><tbody>
+      ${players.map((p, i) => { const c = correctOf(p); const pc = gradable.length ? Math.round((c / gradable.length) * 100) : 0; return `<tr data-p="${i}"><td><b>${i + 1}</b></td><td style="display:flex;align-items:center;gap:8px">${QS.badge(p.avatar, null, 28)} <b>${esc(p.name)}</b>${p.userId ? ' <span class="pill">account</span>' : ''}</td><td><b>${QS.num(p.score)}</b></td><td>${c} / ${gradable.length}</td><td><div class="meter"><i style="width:${pc}%;background:${color(pc)}"></i></div></td></tr>`; }).join('')}
+      </tbody></table><p class="small muted">Tap a player to see each of their answers.</p>` : '<div class="empty"><div class="big">🕒</div><h3>No one has played yet</h3><p class="muted">Results appear here as players finish.</p></div>'}</section>
+    <section id="t-questions" class="hidden">
+      ${hardest.length ? `<p class="muted">🧐 Highlighted questions were the hardest — worth going over again with your group.</p>` : ''}
+      ${qStats.map((s) => {
+        const q = s.q;
+        let dist = '';
+        if (q.options) {
+          const counts = q.options.map((_, k) => s.ans.filter((a) => a.choice === k).length);
+          const max = Math.max(1, ...counts);
+          dist = `<div class="dist">${q.options.map((o, k) => `<div class="d"><span class="sw" style="background:var(--a${k})">${QS.SHAPES[k]}</span><div class="track"><i style="width:${(counts[k] / max) * 100}%;background:var(--a${k});opacity:.25"></i><span>${esc(o)}${q.type !== 'poll' && (q.correct || []).includes(k) ? ' ✓' : ''}</span></div><b>${counts[k]}</b></div>`).join('')}</div>`;
+        } else {
+          const tally = {};
+          s.ans.forEach((a) => { if (typeof a.choice === 'string') { const k = a.choice.trim(); tally[k] = tally[k] || { n: 0, ok: a.correct }; tally[k].n++; } });
+          dist = `<p style="margin:10px 0 6px"><b>Accepted:</b> ${q.answers.map(esc).join(', ')}</p><div class="row" style="gap:6px">${Object.entries(tally).sort((a, b) => b[1].n - a[1].n).map(([t, x]) => `<span class="pill ${x.ok ? 'ok' : ''}">${esc(t)} ×${x.n}</span>`).join('') || '<span class="muted small">No answers</span>'}</div>`;
+        }
+        return `<div class="qrow ${hardest.includes(s.i) ? 'hard' : ''}"><div class="head"><span class="n">${s.i + 1}</span><div style="flex:1"><b>${esc(q.text)}</b>
+          <div class="small muted">${q.type === 'poll' ? 'Poll' : `${s.pct}% correct`}${s.avgTime ? ` · average ${s.avgTime}s to answer` : ''}</div></div>
+          ${q.type === 'poll' ? '' : `<div class="meter" style="width:120px;margin-top:8px"><i style="width:${s.pct}%;background:${color(s.pct)}"></i></div>`}</div>${dist}</div>`;
+      }).join('')}
+    </section>`;
+
+  QS.$$('.tabs button').forEach((b) => { b.onclick = () => {
+    QS.$$('.tabs button').forEach((x) => x.classList.toggle('active', x === b));
+    QS.$('#t-players').classList.toggle('hidden', b.dataset.t !== 'players');
+    QS.$('#t-questions').classList.toggle('hidden', b.dataset.t !== 'questions');
+  }; });
+
+  QS.$('#t-players').addEventListener('click', (e) => {
+    const tr = e.target.closest('tr[data-p]'); if (!tr) return;
+    const p = players[Number(tr.dataset.p)];
+    QS.modal(`<h2>${esc(p.name)}</h2><p class="muted">${QS.num(p.score)} points · ${correctOf(p)} of ${gradable.length} correct</p>
+      <div class="stack">${r.questions.map((q, i) => { const a = p.answers[i];
+        const given = !a || a.choice === null || a.choice === undefined ? '<i class="muted">No answer</i>' : esc(q.type === 'type' ? a.choice : q.options[a.choice]);
+        const mark = q.type === 'poll' ? '📊' : a && a.correct ? '✅' : '❌';
+        return `<div><b>${i + 1}. ${esc(q.text)}</b><div>${mark} ${given}${a && a.points ? ` <span class="small muted">+${a.points + (a.bonus || 0)}</span>` : ''}</div></div>`; }).join('')}</div>
+      <div class="row"><button class="btn" data-x>Close</button></div>`, (m, close) => { m.querySelector('[data-x]').onclick = close; });
+  });
+
+  QS.$('#del').onclick = async () => {
+    if (!(await QS.confirm('Delete this report?', r.kind === 'challenge' ? 'The challenge link will stop working too.' : 'The results of this game will be gone for good.', 'Delete', true))) return;
+    try { await QS.api('DELETE', '/api/reports/' + r.id); location.href = '/dashboard.html#reports'; } catch (e) { QS.toast(e.message, true); }
+  };
+})();
+</script>
+</body>
+</html>
