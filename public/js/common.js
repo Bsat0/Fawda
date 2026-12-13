@@ -2,6 +2,7 @@
 (function () {
   const QS = {};
 
+  QS.CHAR_COLORS = ['#ff6b35', '#e83f6f', '#6d4cff', '#2f80ed', '#13a89e', '#7aa61e', '#f0a500', '#14213d'];
   QS.AVATARS = ['🦊', '🐼', '🐯', '🦁', '🐸', '🐵', '🐨', '🐙', '🦄', '🐝', '🦉', '🐢', '🐬', '🦖', '🐧', '🐱', '🐶', '🐰', '🦅', '🐳', '🌵', '🚀', '⚽', '🎸'];
   QS.EMOJIS = ['🎯', '⚜️', '🌍', '🔬', '📚', '🧮', '🕌', '⛺', '🧭', '🏕️', '🌲', '🔥', '🎨', '🎵', '⚽', '💡', '🧠', '🚀', '🏛️', '🐾', '🍎', '✏️', '🗺️', '⭐'];
   QS.COLORS = ['#ff6b35', '#13a89e', '#6d4cff', '#e83f6f', '#2f80ed', '#1f7a4d', '#7a3cc9', '#14213d', '#c27c0e', '#1c6fb8'];
@@ -86,26 +87,25 @@
 
   QS.logoHtml = '<a class="logo" href="/"><span class="mark">✦</span><span>Quiz<b>Spark</b></span></a>';
 
-  /** Top navigation for normal pages. */
+  /** Top navigation. Only the host has an account; players never log in. */
   QS.nav = async function (active) {
     const { user } = await QS.me();
     const el = document.createElement('header');
     el.className = 'nav';
-    const links = [['discover', '/discover.html', 'Discover']].concat(user ? [['dashboard', '/dashboard.html', 'Dashboard']] : []);
+    const links = user ? [['dashboard', '/dashboard.html', 'Dashboard'], ['library', '/discover.html', 'Quiz library']] : [];
     el.innerHTML = `<div class="wrap">${QS.logoHtml}
       <nav class="nav-links">${links.map(([k, h, t]) => `<a href="${h}" class="${k === active ? 'active' : ''}">${t}</a>`).join('')}</nav>
       <div class="spacer"></div>
-      <a class="btn teal sm" href="/play.html">🎮<span class="btn-label"> Join a game</span></a>
       ${user
-        ? `<a class="btn sm" href="/editor.html">＋<span class="btn-label"> Create</span></a>
+        ? `<a class="btn sm" href="/editor.html">＋<span class="btn-label"> New quiz</span></a>
            <a class="user-chip" href="/dashboard.html#profile" title="Your profile"><span class="av">${QS.esc(user.avatar)}</span><span class="btn-label">${QS.esc(user.displayName)}</span></a>`
-        : `<a class="btn secondary sm" href="/login.html">Log in</a>`}
+        : `<a class="btn teal sm" href="/">🎮 Join a game</a>`}
     </div>`;
     document.body.prepend(el);
     if (user) {
       const tabs = document.createElement('nav');
       tabs.className = 'mobile-tabs';
-      tabs.innerHTML = [['home', '/', '🏠', 'Home'], ['discover', '/discover.html', '🔎', 'Discover'], ['create', '/editor.html', '➕', 'Create'], ['dashboard', '/dashboard.html', '📊', 'Dashboard']]
+      tabs.innerHTML = [['dashboard', '/dashboard.html', '📊', 'Dashboard'], ['library', '/discover.html', '📚', 'Library'], ['create', '/editor.html', '➕', 'New quiz']]
         .map(([k, h, i, t]) => `<a href="${h}" class="${k === active ? 'active' : ''}"><span>${i}</span>${t}</a>`).join('');
       document.body.appendChild(tabs);
       document.body.classList.add('has-tabs');
@@ -226,6 +226,37 @@
       QS.$$('button', container).forEach((x) => x.classList.remove('on'));
       b.classList.add('on'); onPick(b.textContent);
     };
+  };
+
+  /** Round character badge (emoji on a coloured circle). */
+  QS.badge = (avatar, color, size) => `<span class="char" style="--cc:${QS.esc(color || '#6d4cff')};--cs:${size || 44}px" aria-hidden="true">${QS.esc(avatar || '🙂')}</span>`;
+
+  /** Character + colour picker with a live preview. state = {avatar, color}. */
+  QS.characterPicker = function (container, state, onChange) {
+    const paint = () => {
+      container.innerHTML = `<div class="char-pick">
+        <div class="char-preview">${QS.badge(state.avatar, state.color, 96)}</div>
+        <div class="avatar-pick" data-chars>${QS.AVATARS.map((a) => `<button type="button" class="${a === state.avatar ? 'on' : ''}" aria-label="Character ${a}">${a}</button>`).join('')}</div>
+        <div class="color-pick" data-colors>${QS.CHAR_COLORS.map((c) => `<button type="button" style="background:${c}" data-c="${c}" class="${c === state.color ? 'on' : ''}" aria-label="Colour ${c}"></button>`).join('')}</div>
+      </div>`;
+    };
+    paint();
+    container.onclick = (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.closest('[data-chars]')) state.avatar = b.textContent;
+      else if (b.dataset.c) state.color = b.dataset.c;
+      else return;
+      paint(); if (onChange) onChange(state);
+      QS.beep(700 + Math.random() * 300, 0.07, 'triangle', 0.08);
+    };
+  };
+
+  /** Count a number up inside an element. */
+  QS.countUp = function (el, from, to, ms) {
+    if (!el) return;
+    const t0 = performance.now(), d = ms || 900;
+    const step = (t) => { const k = Math.min(1, (t - t0) / d); el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))).toLocaleString(); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
   };
 
   window.QS = QS;
