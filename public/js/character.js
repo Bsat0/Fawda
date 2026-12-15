@@ -1,4 +1,4 @@
-/* QuizSpark characters: full-body figures built from parts.
+/* Fawda characters: full-body figures built from parts.
    A character is stored as "~" + 10 base-36 digits:
    background, skin, hair, hair colour, eyes, mouth, outfit, outfit colour, hat, extra. */
 (function () {

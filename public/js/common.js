@@ -1,4 +1,4 @@
-/* QuizSpark — shared helpers for every page */
+/* Fawda — shared helpers for every page */
 (function () {
   const QS = {};
 
@@ -95,7 +95,7 @@
   };
   QS.num = (n) => Number(n || 0).toLocaleString();
 
-  QS.logoHtml = '<a class="logo" href="/"><span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 L14.6 9.4 L22.5 12 L14.6 14.6 L12 22.5 L9.4 14.6 L1.5 12 L9.4 9.4Z" fill="#142033"/></svg></span><span>QuizSpark</span></a>';
+  QS.logoHtml = '<a class="logo" href="/" aria-label="Fawda, home"><span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.0 1.0 L14.3 8.5 L20.3 8.5 L17.0 12.0 L20.8 17.8 L13.4 15.3 L12.0 20.4 L9.4 16.0 L1.7 16.4 L8.0 12.0 L4.2 6.8 L10.0 7.2Z" fill="#142033"/><circle cx="20.6" cy="3.6" r="1.6" fill="#142033"/><circle cx="3.2" cy="20.4" r="1.2" fill="#142033"/></svg></span><span>Fawda</span><span class="ar" lang="ar">فوضى</span></a>';
 
   /** Top navigation. Only the host has an account; players never log in. */
   QS.nav = async function (active) {
