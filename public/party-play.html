@@ -38,6 +38,7 @@
 </head>
 <body class="game">
 <div class="game-top"><span id="logo"></span><div class="spacer"></div><span class="chip hidden" id="top-info"></span></div>
+<div class="pg-timer hidden" id="pg-timer" role="timer" aria-live="off"><div class="bar"><i></i></div><b></b></div>
 <div class="screen">
   <div class="pbox" id="screen"></div>
   <div class="me-bar hidden" id="me-bar"></div>
@@ -118,23 +119,77 @@
         screen.innerHTML = `<div class="centered"><div><h2>${d.phase === 'kicked' ? 'You were removed from the room' : esc(d.message || 'The room has closed')}</h2><a class="btn spark" href="/party-play.html">Join another room</a></div></div>`;
         return;
       }
-      v = d; offset = d.serverNow - Date.now(); render();
+      const stepWas = v && v.step;
+      v = d; offset = d.serverNow - Date.now();
+      if (v.step !== stepWas) QS.$$('.pg-rank').forEach((e) => e.remove());
+      render(); rankCard();
     }, { onError: (msg, status) => { if (status === 403) { live.stop(); sessionStorage.removeItem('qs_party_' + pin); askName('Please join again.'); } } });
+  }
+
+  /* ---------- the answer clock, on every phone ---------- */
+  setInterval(() => {
+    const el = QS.$('#pg-timer');
+    if (!el) return;
+    const ends = v && v.talkEnds, nowMs = Date.now() + offset;
+    if (!ends || ends <= nowMs - 1500 || !v.phaseAt) { el.classList.add('hidden'); return; }
+    const left = Math.max(0, ends - nowMs), total = Math.max(1000, ends - v.phaseAt), secs = Math.ceil(left / 1000);
+    el.classList.remove('hidden');
+    el.querySelector('i').style.transform = `scaleX(${Math.min(1, left / total)})`;
+    el.querySelector('b').textContent = secs ? Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0') : "Time's up";
+    el.classList.toggle('low', secs <= 10);
+    if (secs <= 5 && secs > 0 && el.dataset.last !== String(secs)) { el.dataset.last = String(secs); QS.beep(880, 0.05, 'square', 0.04); }
+  }, 200);
+
+  /* ---------- where am I? after each round ---------- */
+  const LB_FINAL = ['tt-end', 'char-end', 'draw-end'];
+  const LB_DELAY = { 'bluff-reveal': 7600, 'num-reveal': 5200 };
+  let rankShown = -1, rankT = null;
+  const place = (n) => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
+  function rankCard() {
+    if (!v || !v.gain || !v.me || rankShown === v.step || LB_FINAL.includes(v.phase) || (v.players || []).length < 2) return;
+    rankShown = v.step;
+    const step = v.step, wait = Math.max(0, (LB_DELAY[v.phase] || 3800) - ((Date.now() + offset) - v.phaseAt));
+    clearTimeout(rankT);
+    rankT = setTimeout(() => { if (v.step === step) showRank(); }, wait);
+  }
+  function showRank() {
+    const gain = v.gain || {}, P = v.players, me = P.find((p) => p.id === v.me.id);
+    if (!me) return;
+    const prev = (p) => p.score - (gain[p.id] || 0);
+    const rank = (val) => 1 + P.filter((p) => val(p) > val(me)).length;
+    const was = rank(prev), now2 = rank((p) => p.score), got = gain[me.id] || 0, d = was - now2;
+    const line = d > 0 ? 'Up ' + d + ' place' + (d > 1 ? 's' : '') + '!' : d < 0 ? 'Down ' + -d + ' place' + (d < -1 ? 's' : '') : now2 === 1 ? 'Still on top!' : 'Same place';
+    QS.$$('.pg-rank').forEach((e) => e.remove());
+    const el = document.createElement('div');
+    el.className = 'pg-rank' + (d > 0 ? ' rise' : d < 0 ? ' fall' : '') + (now2 === 1 ? ' top' : '');
+    const pts = got ? '+' + got + ' point' + (got > 1 ? 's' : '') : 'No points this round';
+    el.innerHTML = `<div class="gn">${pts}</div>
+      <div class="pl"><span class="old">${place(was)}</span><span class="new">${place(now2)}</span></div>
+      <div class="ln">${line} <span>of ${P.length} · ${me.score} ${me.score === 1 ? 'pt' : 'pts'}</span></div>`;
+    document.body.appendChild(el);
+    el.onclick = () => el.remove();
+    if (d > 0 || (now2 === 1 && got)) { QS.sfx.good(); if (navigator.vibrate) try { navigator.vibrate([30, 60, 30]); } catch (e) { /* */ } }
+    setTimeout(() => el.classList.add('go'), 700);
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 450); }, 6500);
   }
 
   async function tap(target, extra) {
     if (sending) return false;
     sending = true;
     const s = stored();
-    let ok = false;
+    let ok = false, view = null;
+    // react at once: sound, buzz and the chosen button lit, before the server answers
+    QS.beep(660, 0.06, 'triangle', 0.08);
+    if (navigator.vibrate) try { navigator.vibrate(20); } catch (e) { /* */ }
+    if (target != null) QS.$$('[data-t]').forEach((b) => { b.classList.toggle('chosen', b.dataset.t === String(target)); });
+    document.body.classList.add('pg-sending');
     try {
-      await QS.api('POST', `/api/party/${pin}/act`, Object.assign({ playerId: s.playerId, key: s.key, step: v.step, target }, extra || {}));
-      ok = true;
-      QS.beep(660, 0.06, 'triangle', 0.08);
-      if (navigator.vibrate) try { navigator.vibrate(20); } catch (e) { /* */ }
-    } catch (e) { QS.toast(e.message, true); }
+      const r = await QS.api('POST', `/api/party/${pin}/act`, Object.assign({ playerId: s.playerId, key: s.key, step: v.step, target }, extra || {}));
+      ok = true; view = r && r.view;
+    } catch (e) { QS.toast(e.message, true); QS.$$('[data-t].chosen').forEach((b) => b.classList.toggle('chosen', false)); }
     sending = false;
-    live.refresh();
+    document.body.classList.toggle('pg-sending', false);
+    if (view) setTimeout(() => live.push(view), 0); else live.refresh();
     return ok;
   }
 
