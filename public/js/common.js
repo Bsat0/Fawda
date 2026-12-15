@@ -306,6 +306,7 @@
     opts = opts || {};
     const every = opts.every || 1000;
     let last = '', stopped = false, timer = null, busy = false, again = false;
+    const take = (d) => { const sig = JSON.stringify(Object.assign({}, d, { serverNow: 0 })); if (sig !== last) { last = sig; onData(d); } };
     async function tick() {
       if (stopped) return;
       clearTimeout(timer);
@@ -315,10 +316,7 @@
         const r = await fetch(url, { cache: 'no-store', credentials: 'same-origin' });
         const d = await r.json().catch(() => ({}));
         if (!r.ok) { if (opts.onError) opts.onError(d.error || 'Something went wrong.', r.status); }
-        else {
-          const sig = JSON.stringify(Object.assign({}, d, { serverNow: 0 }));
-          if (sig !== last) { last = sig; onData(d); }
-        }
+        else take(d);
       } catch (e) { /* offline for a moment: try again */ }
       busy = false;
       if (stopped) return;
@@ -326,7 +324,8 @@
       timer = setTimeout(tick, document.hidden ? every * 3 : every);
     }
     tick();
-    return { refresh: tick, stop() { stopped = true; clearTimeout(timer); } };
+    /* push: show a state the server already sent back (after a tap), without waiting for the next refresh */
+    return { refresh: tick, push(d) { if (!stopped && d) take(d); }, stop() { stopped = true; clearTimeout(timer); } };
   };
 
   /** Drawings for "Draw it": strokes are {c: colour, w: width, p: [x, y, x, y…]} on a 1000 × 750 board. */
@@ -351,6 +350,15 @@
       g.stroke();
     }
   };
+
+  /* A pressed button reacts at once, before the server answers. */
+  document.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest && e.target.closest('button, .btn, [data-target]');
+    if (!b || b.disabled) return;
+    b.classList.add('is-pressed');
+    const up = () => setTimeout(() => b.classList.remove('is-pressed'), 160);
+    b.addEventListener('pointerup', up, { once: true }); b.addEventListener('pointercancel', up, { once: true });
+  }, { passive: true });
 
   window.QS = QS;
 })();
