@@ -14,11 +14,20 @@
   QS.$$ = (sel, root) => [...(root || document).querySelectorAll(sel)];
   QS.param = (k) => new URLSearchParams(location.search).get(k);
 
+  /* Most requests finish before anyone notices. Only one slower than 350 ms shows the thin loading bar. */
+  let busyN = 0, busyT = null;
+  QS.busy = function (on) {
+    busyN = Math.max(0, busyN + (on ? 1 : -1));
+    if (busyN && !busyT && !document.documentElement.classList.contains('qs-busy')) busyT = setTimeout(() => { busyT = null; if (busyN) document.documentElement.classList.add('qs-busy'); }, 350);
+    if (!busyN) { clearTimeout(busyT); busyT = null; document.documentElement.classList.remove('qs-busy'); }
+  };
   QS.api = async function (method, url, body) {
     const opts = { method, headers: {}, credentials: 'same-origin' };
     if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
     let res;
-    try { res = await fetch(url, opts); } catch (e) { throw new Error('Could not reach the server. Check your internet connection.'); }
+    QS.busy(true);
+    try { res = await fetch(url, opts); } catch (e) { QS.busy(false); throw new Error('Could not reach the server. Check your internet connection.'); }
+    QS.busy(false);
     let data = {};
     try { data = await res.json(); } catch (e) { /* empty */ }
     if (!res.ok) { const err = new Error(data.error || 'Something went wrong.'); err.status = res.status; throw err; }
@@ -305,7 +314,7 @@
   QS.live = function (url, onData, opts) {
     opts = opts || {};
     const every = opts.every || 1000;
-    let last = '', stopped = false, timer = null, busy = false, again = false;
+    let last = '', stopped = false, timer = null, busy = false, again = false, fails = 0;
     const take = (d) => { const sig = JSON.stringify(Object.assign({}, d, { serverNow: 0 })); if (sig !== last) { last = sig; onData(d); } };
     async function tick() {
       if (stopped) return;
@@ -317,7 +326,8 @@
         const d = await r.json().catch(() => ({}));
         if (!r.ok) { if (opts.onError) opts.onError(d.error || 'Something went wrong.', r.status); }
         else take(d);
-      } catch (e) { /* offline for a moment: try again */ }
+        fails = 0; document.documentElement.classList.remove('qs-offline');
+      } catch (e) { if (++fails >= 3) document.documentElement.classList.add('qs-offline'); /* offline for a moment: try again */ }
       busy = false;
       if (stopped) return;
       if (again) { again = false; return tick(); }
@@ -359,6 +369,13 @@
     const up = () => setTimeout(() => b.classList.remove('is-pressed'), 160);
     b.addEventListener('pointerup', up, { once: true }); b.addEventListener('pointercancel', up, { once: true });
   }, { passive: true });
+
+  /* the bar and the "reconnecting" note live once on every page */
+  const addChrome = () => {
+    if (document.getElementById('qs-loadbar')) return;
+    document.body.insertAdjacentHTML('beforeend', '<div id="qs-loadbar" aria-hidden="true"></div><div id="qs-offline" role="status">Reconnecting…</div>');
+  };
+  if (document.body) addChrome(); else document.addEventListener('DOMContentLoaded', addChrome);
 
   window.QS = QS;
 })();
