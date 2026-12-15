@@ -1,4 +1,4 @@
-/* QuizSpark — shared styles */
+/* Fawda — shared styles */
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,600..800&display=swap');
 :root {
@@ -590,3 +590,9 @@ body.pg-sending [data-t].chosen::after { content: ''; position: absolute; top: 8
 #qs-offline::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #ffb020; animation: pg-beat 1s ease-in-out infinite; }
 .qs-offline #qs-offline { transform: translate(-50%, 0); }
 @media (prefers-reduced-motion: reduce) { #qs-loadbar::before { animation-duration: 2.5s; } }
+
+/* ===== Fawda logo ===== */
+.logo .mark { transform: rotate(-8deg); transition: transform .3s cubic-bezier(.2,1.6,.4,1); }
+.logo:hover .mark, .logo:focus-visible .mark { transform: rotate(14deg) scale(1.08); }
+.logo .ar { font-size: .72em; font-weight: 700; opacity: .7; margin-left: -2px; font-family: system-ui, "Geeza Pro", "Noto Sans Arabic", sans-serif; }
+@media (prefers-reduced-motion: reduce) { .logo .mark { transition: none; } }
