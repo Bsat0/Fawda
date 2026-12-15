@@ -33,13 +33,13 @@
 <script src="/js/common.js"></script>
 <script>
 (async function () {
-  await QS.nav('dashboard');
-  try { await QS.requireUser(); } catch (e) { return; }
-  const esc = QS.esc;
-  const id = QS.param('id');
+  await FW.nav('dashboard');
+  try { await FW.requireUser(); } catch (e) { return; }
+  const esc = FW.esc;
+  const id = FW.param('id');
   let r;
-  try { r = (await QS.api('GET', '/api/reports/' + id)).report; }
-  catch (e) { QS.$('#main').innerHTML = `<div class="empty"><div class="big">📊</div><h3>${esc(e.message)}</h3><a class="btn" href="/dashboard.html#reports">Back to reports</a></div>`; return; }
+  try { r = (await FW.api('GET', '/api/reports/' + id)).report; }
+  catch (e) { FW.$('#main').innerHTML = `<div class="empty"><div class="big">📊</div><h3>${esc(e.message)}</h3><a class="btn" href="/dashboard.html#reports">Back to reports</a></div>`; return; }
   document.title = r.title + ' report — Fawda';
 
   // For challenges, show each player's best attempt
@@ -62,7 +62,7 @@
   const hardest = qStats.filter((s) => s.q.type !== 'poll' && s.total).sort((a, b) => a.pct - b.pct).slice(0, Math.min(3, Math.floor(qStats.length / 3) || 1)).filter((s) => s.pct < 60).map((s) => s.i);
   const color = (p) => (p >= 70 ? 'var(--ok)' : p >= 40 ? '#f0a500' : 'var(--danger)');
 
-  QS.$('#main').innerHTML = `
+  FW.$('#main').innerHTML = `
     <div class="page-head">
       <div><a href="/dashboard.html#reports" class="small" style="font-weight:800;text-decoration:none">← All reports</a>
       <h1 style="margin-top:6px">${esc(r.emoji)} ${esc(r.title)}</h1>
@@ -79,7 +79,7 @@
     </div>
     <div class="tabs"><button class="active" data-t="players">Players</button><button data-t="questions">Questions</button></div>
     <section id="t-players">${players.length ? `<table><thead><tr><th>#</th><th>Player</th><th>Score</th><th>Correct</th><th style="width:30%"></th></tr></thead><tbody>
-      ${players.map((p, i) => { const c = correctOf(p); const pc = gradable.length ? Math.round((c / gradable.length) * 100) : 0; return `<tr data-p="${i}"><td><b>${i + 1}</b></td><td style="display:flex;align-items:center;gap:8px">${QS.badge(p.avatar, null, 28)} <b>${esc(p.name)}</b>${p.userId ? ' <span class="pill">account</span>' : ''}</td><td><b>${QS.num(p.score)}</b></td><td>${c} / ${gradable.length}</td><td><div class="meter"><i style="width:${pc}%;background:${color(pc)}"></i></div></td></tr>`; }).join('')}
+      ${players.map((p, i) => { const c = correctOf(p); const pc = gradable.length ? Math.round((c / gradable.length) * 100) : 0; return `<tr data-p="${i}"><td><b>${i + 1}</b></td><td style="display:flex;align-items:center;gap:8px">${FW.badge(p.avatar, null, 28)} <b>${esc(p.name)}</b>${p.userId ? ' <span class="pill">account</span>' : ''}</td><td><b>${FW.num(p.score)}</b></td><td>${c} / ${gradable.length}</td><td><div class="meter"><i style="width:${pc}%;background:${color(pc)}"></i></div></td></tr>`; }).join('')}
       </tbody></table><p class="small muted">Tap a player to see each of their answers.</p>` : '<div class="empty"><div class="big">🕒</div><h3>No one has played yet</h3><p class="muted">Results appear here as players finish.</p></div>'}</section>
     <section id="t-questions" class="hidden">
       ${hardest.length ? `<p class="muted">🧐 Highlighted questions were the hardest — worth going over again with your group.</p>` : ''}
@@ -89,7 +89,7 @@
         if (q.options) {
           const counts = q.options.map((_, k) => s.ans.filter((a) => a.choice === k).length);
           const max = Math.max(1, ...counts);
-          dist = `<div class="dist">${q.options.map((o, k) => `<div class="d"><span class="sw" style="background:var(--a${k})">${QS.SHAPES[k]}</span><div class="track"><i style="width:${(counts[k] / max) * 100}%;background:var(--a${k});opacity:.25"></i><span>${esc(o)}${q.type !== 'poll' && (q.correct || []).includes(k) ? ' ✓' : ''}</span></div><b>${counts[k]}</b></div>`).join('')}</div>`;
+          dist = `<div class="dist">${q.options.map((o, k) => `<div class="d"><span class="sw" style="background:var(--a${k})">${FW.SHAPES[k]}</span><div class="track"><i style="width:${(counts[k] / max) * 100}%;background:var(--a${k});opacity:.25"></i><span>${esc(o)}${q.type !== 'poll' && (q.correct || []).includes(k) ? ' ✓' : ''}</span></div><b>${counts[k]}</b></div>`).join('')}</div>`;
         } else {
           const tally = {};
           s.ans.forEach((a) => { if (typeof a.choice === 'string') { const k = a.choice.trim(); tally[k] = tally[k] || { n: 0, ok: a.correct }; tally[k].n++; } });
@@ -101,16 +101,16 @@
       }).join('')}
     </section>`;
 
-  QS.$$('.tabs button').forEach((b) => { b.onclick = () => {
-    QS.$$('.tabs button').forEach((x) => x.classList.toggle('active', x === b));
-    QS.$('#t-players').classList.toggle('hidden', b.dataset.t !== 'players');
-    QS.$('#t-questions').classList.toggle('hidden', b.dataset.t !== 'questions');
+  FW.$$('.tabs button').forEach((b) => { b.onclick = () => {
+    FW.$$('.tabs button').forEach((x) => x.classList.toggle('active', x === b));
+    FW.$('#t-players').classList.toggle('hidden', b.dataset.t !== 'players');
+    FW.$('#t-questions').classList.toggle('hidden', b.dataset.t !== 'questions');
   }; });
 
-  QS.$('#t-players').addEventListener('click', (e) => {
+  FW.$('#t-players').addEventListener('click', (e) => {
     const tr = e.target.closest('tr[data-p]'); if (!tr) return;
     const p = players[Number(tr.dataset.p)];
-    QS.modal(`<h2>${esc(p.name)}</h2><p class="muted">${QS.num(p.score)} points · ${correctOf(p)} of ${gradable.length} correct</p>
+    FW.modal(`<h2>${esc(p.name)}</h2><p class="muted">${FW.num(p.score)} points · ${correctOf(p)} of ${gradable.length} correct</p>
       <div class="stack">${r.questions.map((q, i) => { const a = p.answers[i];
         const given = !a || a.choice === null || a.choice === undefined ? '<i class="muted">No answer</i>' : esc(q.type === 'type' ? a.choice : q.options[a.choice]);
         const mark = q.type === 'poll' ? '📊' : a && a.correct ? '✅' : '❌';
@@ -118,9 +118,9 @@
       <div class="row"><button class="btn" data-x>Close</button></div>`, (m, close) => { m.querySelector('[data-x]').onclick = close; });
   });
 
-  QS.$('#del').onclick = async () => {
-    if (!(await QS.confirm('Delete this report?', r.kind === 'challenge' ? 'The challenge link will stop working too.' : 'The results of this game will be gone for good.', 'Delete', true))) return;
-    try { await QS.api('DELETE', '/api/reports/' + r.id); location.href = '/dashboard.html#reports'; } catch (e) { QS.toast(e.message, true); }
+  FW.$('#del').onclick = async () => {
+    if (!(await FW.confirm('Delete this report?', r.kind === 'challenge' ? 'The challenge link will stop working too.' : 'The results of this game will be gone for good.', 'Delete', true))) return;
+    try { await FW.api('DELETE', '/api/reports/' + r.id); location.href = '/dashboard.html#reports'; } catch (e) { FW.toast(e.message, true); }
   };
 })();
 </script>

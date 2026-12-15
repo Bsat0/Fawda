@@ -58,34 +58,34 @@
 <script src="/js/common.js"></script>
 <script>
 (function () {
-  const pin = QS.param('pin');
-  const key = sessionStorage.getItem('qs_host_' + pin);
-  const esc = QS.esc;
-  QS.$('#logo').innerHTML = QS.logoHtml;
-  const screen = QS.$('#screen');
+  const pin = FW.param('pin');
+  const key = sessionStorage.getItem('fw_host_' + pin);
+  const esc = FW.esc;
+  FW.$('#logo').innerHTML = FW.logoHtml;
+  const screen = FW.$('#screen');
   if (!pin || !key) {
     screen.innerHTML = `<div class="stage"><div class="intro-q"><div><h1>This game isn't open here</h1><p>Start a game from your dashboard to host it.</p><a class="btn" href="/dashboard.html#quizzes">Go to my quizzes</a></div></div></div>`;
     return;
   }
 
-  const paintMute = () => { QS.$('#mute').textContent = QS.muted ? '🔇' : '🔊'; };
-  QS.$('#mute').onclick = () => { QS.setMuted(!QS.muted); paintMute(); };
+  const paintMute = () => { FW.$('#mute').textContent = FW.muted ? '🔇' : '🔊'; };
+  FW.$('#mute').onclick = () => { FW.setMuted(!FW.muted); paintMute(); };
   paintMute();
 
   let v = null, offset = 0, lastKey = '', tickT = null, lastTickSec = null, lastCount = 0;
 
   async function act(action, extra) {
-    try { return await QS.api('POST', `/api/games/${pin}/host`, Object.assign({ key, action }, extra || {})); }
-    catch (e) { QS.toast(e.message, true); }
+    try { return await FW.api('POST', `/api/games/${pin}/host`, Object.assign({ key, action }, extra || {})); }
+    catch (e) { FW.toast(e.message, true); }
     finally { if (live) live.refresh(); }
   }
-  QS.$('#end-btn').onclick = async () => {
+  FW.$('#end-btn').onclick = async () => {
     if (v && v.state === 'ended') { location.href = '/dashboard.html'; return; }
-    if (await QS.confirm('End the game now?', v && v.state === 'lobby' ? 'Players will be sent home.' : 'Everyone goes straight to the final results.', 'End game', true)) act('end');
+    if (await FW.confirm('End the game now?', v && v.state === 'lobby' ? 'Players will be sent home.' : 'Everyone goes straight to the final results.', 'End game', true)) act('end');
   };
 
   let live = null;
-  live = QS.live(`/api/games/${pin}/state?role=host&key=${encodeURIComponent(key)}`, (data) => {
+  live = FW.live(`/api/games/${pin}/state?role=host&key=${encodeURIComponent(key)}`, (data) => {
     if (data.state === 'closed') { live.stop(); return closed(data.message); }
     v = data; offset = v.serverNow - Date.now();
     render();
@@ -102,12 +102,12 @@
     tickT = setInterval(() => {
       if (!v || !v.phaseEnds) return;
       const r = remaining();
-      const ring = QS.$('#ring'); const bar = QS.$('#intro-bar');
+      const ring = FW.$('#ring'); const bar = FW.$('#intro-bar');
       if (ring && v.question) {
         ring.style.setProperty('--p', (r / v.question.time) * 100 + '%');
         ring.querySelector('span').textContent = Math.ceil(r);
         const s = Math.ceil(r);
-        if (s <= 5 && s > 0 && s !== lastTickSec) { lastTickSec = s; QS.sfx.tick(); }
+        if (s <= 5 && s > 0 && s !== lastTickSec) { lastTickSec = s; FW.sfx.tick(); }
       }
       if (bar) bar.style.width = (r / 3.5) * 100 + '%';
     }, 100);
@@ -115,8 +115,8 @@
   startTicker();
 
   function top() {
-    QS.$('#top-info').textContent = v.state === 'lobby' ? `${v.emoji} ${v.title}` : v.state === 'ended' ? 'Final results' : `Question ${v.qIndex + 1} of ${v.total} · PIN ${v.pin}`;
-    QS.$('#end-btn').textContent = v.state === 'ended' ? 'Close' : 'End game';
+    FW.$('#top-info').textContent = v.state === 'lobby' ? `${v.emoji} ${v.title}` : v.state === 'ended' ? 'Final results' : `Question ${v.qIndex + 1} of ${v.total} · PIN ${v.pin}`;
+    FW.$('#end-btn').textContent = v.state === 'ended' ? 'Close' : 'End game';
   }
 
   function render() {
@@ -124,7 +124,7 @@
     const k = v.state + ':' + v.qIndex;
     // Small updates without redrawing the whole screen
     if (k === lastKey) {
-      if (v.state === 'question') { QS.$('#answered').textContent = v.answeredCount; QS.$('#answered-of').textContent = 'of ' + v.playerCount + ' answered'; return; }
+      if (v.state === 'question') { FW.$('#answered').textContent = v.answeredCount; FW.$('#answered-of').textContent = 'of ' + v.playerCount + ' answered'; return; }
       if (v.state === 'lobby') { paintPlayers(); return; }
     }
     lastKey = k;
@@ -142,7 +142,7 @@
         <div class="divider"></div>
         <div class="center"><div class="step">2. Enter Game PIN</div><div class="pin">${v.pin.slice(0, 3)} ${v.pin.slice(3)}</div></div>
         <div class="divider"></div>
-        <div class="center"><div class="step">or scan</div><button class="qr" id="qr" style="border:0;padding:0;background:none" title="Show bigger" aria-label="Show the QR code bigger">${QS_QR.svg(joinUrl, { label: 'QR code to join the game' })}</button></div>
+        <div class="center"><div class="step">or scan</div><button class="qr" id="qr" style="border:0;padding:0;background:none" title="Show bigger" aria-label="Show the QR code bigger">${FW_QR.svg(joinUrl, { label: 'QR code to join the game' })}</button></div>
         <button class="btn secondary sm" id="copy-link">Copy join link</button>
       </div>
       <div class="row" style="justify-content:space-between;margin-top:6px">
@@ -156,25 +156,25 @@
       <div class="players" id="players"></div>
       <p class="center small" style="opacity:.7" id="lobby-hint">Waiting for players… Tap a name to remove that player.</p>
     </div>`;
-    QS.$('#copy-link').onclick = () => QS.copy(joinUrl);
-    QS.$('#qr').onclick = () => QS.modal(`<h2 class="center">Scan to join · PIN ${v.pin}</h2><div class="qr-big">${QS_QR.svg(joinUrl)}</div><div class="row" style="justify-content:center"><button class="btn" data-x>Close</button></div>`, (m, close) => { m.style.width = 'min(92vw, 900px)'; m.querySelector('[data-x]').onclick = close; });
-    QS.$('#lock').onclick = () => act('lock', { locked: !v.locked });
-    QS.$('#show-dev').onchange = (e) => act('settings', { showOnDevices: e.target.checked });
-    QS.$('#start').onclick = () => { QS.sfx.go(); act('start'); };
-    QS.$('#players').onclick = async (e) => {
+    FW.$('#copy-link').onclick = () => FW.copy(joinUrl);
+    FW.$('#qr').onclick = () => FW.modal(`<h2 class="center">Scan to join · PIN ${v.pin}</h2><div class="qr-big">${FW_QR.svg(joinUrl)}</div><div class="row" style="justify-content:center"><button class="btn" data-x>Close</button></div>`, (m, close) => { m.style.width = 'min(92vw, 900px)'; m.querySelector('[data-x]').onclick = close; });
+    FW.$('#lock').onclick = () => act('lock', { locked: !v.locked });
+    FW.$('#show-dev').onchange = (e) => act('settings', { showOnDevices: e.target.checked });
+    FW.$('#start').onclick = () => { FW.sfx.go(); act('start'); };
+    FW.$('#players').onclick = async (e) => {
       const b = e.target.closest('[data-pid]'); if (!b) return;
-      if (await QS.confirm('Remove ' + b.dataset.name + '?', 'They will be taken out of the game.', 'Remove', true)) act('kick', { playerId: b.dataset.pid });
+      if (await FW.confirm('Remove ' + b.dataset.name + '?', 'They will be taken out of the game.', 'Remove', true)) act('kick', { playerId: b.dataset.pid });
     };
     paintPlayers();
   }
   function paintPlayers() {
     const list = v.players || [];
-    if (list.length > lastCount) QS.sfx.join();
+    if (list.length > lastCount) FW.sfx.join();
     lastCount = list.length;
-    QS.$('#pcount').textContent = list.length;
-    QS.$('#players').innerHTML = list.map((p) => `<button class="pl ${p.connected ? '' : 'off'}" data-pid="${p.id}" data-name="${esc(p.name)}" title="Remove ${esc(p.name)}">${QS.figure(p.avatar, 64)}<span>${esc(p.name)}</span></button>`).join('');
-    QS.$('#start').disabled = !list.length;
-    QS.$('#lock').textContent = v.locked ? 'Locked' : 'Open to join';
+    FW.$('#pcount').textContent = list.length;
+    FW.$('#players').innerHTML = list.map((p) => `<button class="pl ${p.connected ? '' : 'off'}" data-pid="${p.id}" data-name="${esc(p.name)}" title="Remove ${esc(p.name)}">${FW.figure(p.avatar, 64)}<span>${esc(p.name)}</span></button>`).join('');
+    FW.$('#start').disabled = !list.length;
+    FW.$('#lock').textContent = v.locked ? 'Locked' : 'Open to join';
   }
 
   /* ---------- question phases ---------- */
@@ -187,7 +187,7 @@
       </div></div>
       <div class="controls"><button class="btn on-dark sm" id="skip">Skip</button></div>
     </div>`;
-    QS.$('#skip').onclick = () => act('next');
+    FW.$('#skip').onclick = () => act('next');
   }
   function typeLabel(q) {
     return { quiz: 'Pick the right answer', truefalse: 'True or false?', type: 'Type the answer', poll: 'Poll: no wrong answers' }[q.type] + (q.points === 2 ? ' · Double points' : '');
@@ -203,10 +203,10 @@
         <div>${q.image ? `<img class="q-image" src="${esc(q.image)}" alt="">` : q.type === 'type' ? '<p class="center" style="font-size:1.6rem;font-weight:800">Type your answer on your phone</p>' : ''}</div>
         <div class="side-num"><div class="big" id="answered">${v.answeredCount}</div><div class="lbl" id="answered-of">of ${v.playerCount} answered</div></div>
       </div>
-      ${q.options ? `<div class="answers ${q.options.length > 4 ? '' : ''}">${q.options.map((o, i) => QS.tile(i, o, '', 'div')).join('')}</div>` : ''}
+      ${q.options ? `<div class="answers ${q.options.length > 4 ? '' : ''}">${q.options.map((o, i) => FW.tile(i, o, '', 'div')).join('')}</div>` : ''}
       <div class="controls"><button class="btn on-dark sm" id="skip">Stop timer</button></div>
     </div>`;
-    QS.$('#skip').onclick = () => act('next');
+    FW.$('#skip').onclick = () => act('next');
   }
 
   function reveal() {
@@ -216,7 +216,7 @@
     if (q.options) {
       const isRight = (i) => q.type !== 'poll' && (q.correct || []).includes(i);
       body = `<div class="bars">${q.options.map((o, i) => `<div class="bar ${q.type !== 'poll' && !isRight(i) ? 'dim' : ''}"><b>${v.counts[i]}${isRight(i) ? ' ✓' : ''}</b><i style="background:var(--a${i});height:0" data-h="${(v.counts[i] / max) * 100}"></i></div>`).join('')}</div>
-        <div class="answers">${q.options.map((o, i) => QS.tile(i, o, q.type !== 'poll' && !isRight(i) ? 'dim' : '', 'div').replace('</div>', '') + (isRight(i) ? '<span class="tick">✓</span>' : '') + '</div>').join('')}</div>`;
+        <div class="answers">${q.options.map((o, i) => FW.tile(i, o, q.type !== 'poll' && !isRight(i) ? 'dim' : '', 'div').replace('</div>', '') + (isRight(i) ? '<span class="tick">✓</span>' : '') + '</div>').join('')}</div>`;
     } else {
       body = `<div class="center-col"><div class="center" style="font-size:1.3rem;font-weight:800">Accepted: ${q.answers.map((a) => `<span class="pill ok" style="font-size:1.1rem">${esc(a)}</span>`).join(' ')}</div>
         <p class="center" style="opacity:.8;margin:6px 0">What players typed:</p>
@@ -229,24 +229,24 @@
       ${body}
       <div class="controls"><button class="btn lg spark" id="next">${last ? 'Show the winners' : 'Next'}</button></div>
     </div>`;
-    requestAnimationFrame(() => setTimeout(() => QS.$$('.bars i').forEach((i) => { i.style.height = i.dataset.h + '%'; }), 50));
-    QS.$('#next').onclick = () => act('next');
-    QS.$('#next').focus();
+    requestAnimationFrame(() => setTimeout(() => FW.$$('.bars i').forEach((i) => { i.style.height = i.dataset.h + '%'; }), 50));
+    FW.$('#next').onclick = () => act('next');
+    FW.$('#next').focus();
   }
 
   function leaderboard() {
     screen.innerHTML = `<div class="stage">
       <h1 class="center">Scoreboard</h1>
       <div class="center-col">${(v.leaderboard || []).map((p, i) => `
-        <div class="leader" style="animation-delay:${i * 60}ms"><span class="rk">${p.rank}</span>${QS.badge(p.avatar, p.color, 38)}<span class="nm">${esc(p.name)}</span>
-        ${p.gained ? `<span class="gain">+${QS.num(p.gained)}</span>` : '<span class="small" style="opacity:.6">+0</span>'}
+        <div class="leader" style="animation-delay:${i * 60}ms"><span class="rk">${p.rank}</span>${FW.badge(p.avatar, p.color, 38)}<span class="nm">${esc(p.name)}</span>
+        ${p.gained ? `<span class="gain">+${FW.num(p.gained)}</span>` : '<span class="small" style="opacity:.6">+0</span>'}
         ${p.streak >= 2 ? `<span class="pill warn">Streak ${p.streak}</span>` : ''}
         ${p.moved > 0 ? `<span class="up">▲${p.moved}</span>` : p.moved < 0 ? `<span class="down">▼${-p.moved}</span>` : ''}
-        <span>${QS.num(p.score)}</span></div>`).join('')}</div>
+        <span>${FW.num(p.score)}</span></div>`).join('')}</div>
       <div class="controls"><button class="btn lg spark" id="next">Next question</button></div>
     </div>`;
-    QS.$('#next').onclick = () => act('next');
-    QS.$('#next').focus();
+    FW.$('#next').onclick = () => act('next');
+    FW.$('#next').focus();
   }
 
   /* ---------- final results: 3rd, then 2nd, then the winner ---------- */
@@ -256,9 +256,9 @@
   function ended() {
     if (revealing) return;
     const lb = v.leaderboard || [];
-    const plan = QS.revealPlan(Math.min(3, lb.length));
+    const plan = FW.revealPlan(Math.min(3, lb.length));
     const since = v.endedAt ? Date.now() + offset - v.endedAt : Infinity;
-    if (!lb.length || sessionStorage.getItem('qs_rev_' + pin) || since > plan.end) return summary();
+    if (!lb.length || sessionStorage.getItem('fw_rev_' + pin) || since > plan.end) return summary();
     runReveal(plan, Math.max(0, since));
   }
 
@@ -274,22 +274,22 @@
     const tease = (t) => `<div class="rv-step"><div class="rv-tease">${t}<span class="rv-dots"></span></div></div>`;
     const show = (step, late) => {
       revealBox.classList.toggle('dark', step.kind === 'drum');
-      if (step.kind === 'tease') { body.innerHTML = tease('The results are in'); if (!late) QS.sfx.drum(2300); return; }
-      if (step.kind === 'drum') { body.innerHTML = tease('And the winner is'); if (!late) QS.sfx.drum(3100); return; }
+      if (step.kind === 'tease') { body.innerHTML = tease('The results are in'); if (!late) FW.sfx.drum(2300); return; }
+      if (step.kind === 'drum') { body.innerHTML = tease('And the winner is'); if (!late) FW.sfx.drum(3100); return; }
       const n = step.place, p = lb[n - 1];
       const size = Math.round(Math.min(n === 1 ? 300 : 240, innerHeight * (n === 1 ? 0.44 : 0.38)));
       body.innerHTML = `${n === 1 ? '<div class="rv-rays"></div>' : '<div class="rv-light"></div>'}
         <div class="rv-step">
-          <div class="rv-fig">${n === 1 ? '<div class="rv-glow"></div>' : ''}${QS.figure(p.avatar, size, { bg: false, mode: n === 1 ? 'cheer' : 'wave' })}</div>
+          <div class="rv-fig">${n === 1 ? '<div class="rv-glow"></div>' : ''}${FW.figure(p.avatar, size, { bg: false, mode: n === 1 ? 'cheer' : 'wave' })}</div>
           <div class="rv-place m${n}">${n === 1 ? 'Winner' : ord(n) + ' place'}</div>
           <div class="rv-name">${esc(p.name)}</div>
           <div class="rv-score"><b>0</b> points</div>
         </div>`;
-      QS.countUp(body.querySelector('.rv-score b'), 0, p.score, n === 1 ? 1800 : 1200);
+      FW.countUp(body.querySelector('.rv-score b'), 0, p.score, n === 1 ? 1800 : 1200);
       if (n === 1) {
-        QS.sfx.fanfare(); QS.confetti(220);
-        revealTimers.push(setTimeout(() => QS.confetti(160), 1900), setTimeout(() => QS.confetti(160), 3800));
-      } else QS.sfx.sting(n);
+        FW.sfx.fanfare(); FW.confetti(220);
+        revealTimers.push(setTimeout(() => FW.confetti(160), 1900), setTimeout(() => FW.confetti(160), 3800));
+      } else FW.sfx.sting(n);
     };
     // jump in at the right moment if this screen opened late, then follow the timeline
     let current = null;
@@ -300,7 +300,7 @@
 
   function finishReveal() {
     revealTimers.forEach(clearTimeout); revealTimers = [];
-    sessionStorage.setItem('qs_rev_' + pin, '1');
+    sessionStorage.setItem('fw_rev_' + pin, '1');
     if (revealBox) { const b = revealBox; revealBox = null; b.classList.add('reveal-gone'); setTimeout(() => b.remove(), 500); }
     revealing = false;
     summary(true);
@@ -309,22 +309,22 @@
   function summary(fresh) {
     const lb = v.leaderboard || [];
     const p = (n) => lb[n - 1];
-    const place = (n) => p(n) ? `<div class="place p${n}"><div class="av">${QS.figure(p(n).avatar, n === 1 ? 140 : 115, { bg: false, mode: n === 1 ? 'cheer' : 'wave' })}</div><div class="who">${esc(p(n).name)}</div><div style="font-weight:800;margin-bottom:6px">${QS.num(p(n).score)}</div><div class="block">${n}</div></div>` : '';
+    const place = (n) => p(n) ? `<div class="place p${n}"><div class="av">${FW.figure(p(n).avatar, n === 1 ? 140 : 115, { bg: false, mode: n === 1 ? 'cheer' : 'wave' })}</div><div class="who">${esc(p(n).name)}</div><div style="font-weight:800;margin-bottom:6px">${FW.num(p(n).score)}</div><div class="block">${n}</div></div>` : '';
     screen.innerHTML = `<div class="stage">
       <h1 class="center">${esc(v.title)}</h1>
       <div class="podium">${place(2)}${place(1)}${place(3)}</div>
       <p class="center" style="font-weight:800">${v.stats.players} players · ${v.stats.accuracy}% correct answers</p>
       ${lb.length > 3 ? `<h2 class="center" style="margin:10px 0 0">Full ranking</h2><div class="center-col">${lb.map((x, i) => `
-        <div class="leader ${i === lb.length - 1 ? 'last' : ''}" style="animation-delay:${1500 + i * 80}ms"><span class="rk">${x.rank}</span>${QS.badge(x.avatar, x.color, 34)}<span class="nm">${esc(x.name)}</span><span class="small" style="opacity:.6">${x.correct} correct</span><span>${QS.num(x.score)}</span></div>`).join('')}</div>` : ''}
+        <div class="leader ${i === lb.length - 1 ? 'last' : ''}" style="animation-delay:${1500 + i * 80}ms"><span class="rk">${x.rank}</span>${FW.badge(x.avatar, x.color, 34)}<span class="nm">${esc(x.name)}</span><span class="small" style="opacity:.6">${x.correct} correct</span><span>${FW.num(x.score)}</span></div>`).join('')}</div>` : ''}
       <div class="row" style="justify-content:center">
         ${lb.length ? '<button class="btn lg on-dark" id="replay" type="button">Replay the reveal</button>' : ''}
         ${v.reportId ? `<a class="btn lg" href="/report.html?id=${v.reportId}">Full report</a>` : ''}
         <a class="btn lg on-dark" href="/dashboard.html">Back to dashboard</a>
       </div>
     </div>`;
-    const rp = QS.$('#replay');
-    if (rp) rp.onclick = () => runReveal(QS.revealPlan(Math.min(3, lb.length)), 0);
-    if (fresh && lb.length) setTimeout(() => QS.confetti(), 600);
+    const rp = FW.$('#replay');
+    if (rp) rp.onclick = () => runReveal(FW.revealPlan(Math.min(3, lb.length)), 0);
+    if (fresh && lb.length) setTimeout(() => FW.confetti(), 600);
   }
 })();
 </script>

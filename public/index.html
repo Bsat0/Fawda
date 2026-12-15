@@ -45,19 +45,19 @@
 <script src="/js/common.js"></script>
 <script>
 (async function () {
-  QS.$('#logo').innerHTML = QS.logoHtml;
-  const { user } = await QS.me();
-  if (user) QS.$('#foot').innerHTML = `<a href="/dashboard.html">Go to your dashboard</a>`;
+  FW.$('#logo').innerHTML = FW.logoHtml;
+  const { user } = await FW.me();
+  if (user) FW.$('#foot').innerHTML = `<a href="/dashboard.html">Go to your dashboard</a>`;
 
-  QS.$('#join-form').addEventListener('submit', async (e) => {
+  FW.$('#join-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const err = QS.$('#join-err');
-    const v = QS.$('#pin').value.replace(/\s/g, '').toUpperCase();
+    const err = FW.$('#join-err');
+    const v = FW.$('#pin').value.replace(/\s/g, '').toUpperCase();
     err.classList.add('hidden');
     if (/^\d{6}$/.test(v)) {
-      try { await QS.api('GET', '/api/games/' + v); location.href = '/play.html?pin=' + v; }
+      try { await FW.api('GET', '/api/games/' + v); location.href = '/play.html?pin=' + v; }
       catch (ex) {
-        try { await QS.api('GET', '/api/party/' + v); location.href = '/party-play.html?pin=' + v; }
+        try { await FW.api('GET', '/api/party/' + v); location.href = '/party-play.html?pin=' + v; }
         catch (ex2) { err.textContent = ex.message; err.classList.remove('hidden'); }
       }
     } else if (/^[A-Z0-9]{6}$/.test(v)) {

@@ -49,10 +49,10 @@
 <script src="/js/games.js"></script>
 <script>
 (function () {
-  const esc = QS.esc;
-  QS.$('#logo').innerHTML = QS.logoHtml;
-  const screen = QS.$('#screen');
-  let pin = QS.param('pin');
+  const esc = FW.esc;
+  FW.$('#logo').innerHTML = FW.logoHtml;
+  const screen = FW.$('#screen');
+  let pin = FW.param('pin');
   let v = null, live = null, lastSig = '', shown = {}, sending = false, offset = 0;
   const NAMES = { odd: 'Odd one out', faker: 'Faker', mafia: 'Mafia', likely: 'Most likely to', wyr: 'Would you rather', truths: 'Two truths and a lie', bluff: 'Fake answer', number: 'Closest number', charades: 'Charades', draw: 'Draw it' };
   const ROLE = { mafia: 'Mafia', detective: 'Detective', doctor: 'Doctor', villager: 'Villager' };
@@ -63,7 +63,7 @@
     doctor: 'Each night, choose one player to protect (you can pick yourself). If the Mafia pick them, they survive.',
     villager: 'You have no night power. Listen closely by day and vote out the Mafia.',
   };
-  const stored = () => { try { return JSON.parse(sessionStorage.getItem('qs_party_' + pin) || 'null'); } catch (e) { return null; } };
+  const stored = () => { try { return JSON.parse(sessionStorage.getItem('fw_party_' + pin) || 'null'); } catch (e) { return null; } };
   const ord = (n) => n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : (n % 10 < 4 ? n % 10 : 0)] || 'th');
 
   /* ---------- joining ---------- */
@@ -74,35 +74,35 @@
       <input class="input pin" id="pin" inputmode="numeric" maxlength="6" placeholder="PIN" aria-label="Game PIN" autofocus>
       <button class="btn block lg" style="margin-top:14px">Enter</button>
     </form></div>`;
-    QS.$('#f').onsubmit = async (e) => {
+    FW.$('#f').onsubmit = async (e) => {
       e.preventDefault();
-      const val = QS.$('#pin').value.replace(/\s/g, '');
+      const val = FW.$('#pin').value.replace(/\s/g, '');
       if (!/^\d{6}$/.test(val)) return askPin('A PIN has 6 numbers.');
-      try { await QS.api('GET', '/api/party/' + val); pin = val; history.replaceState(null, '', '/party-play.html?pin=' + pin); askName(); }
+      try { await FW.api('GET', '/api/party/' + val); pin = val; history.replaceState(null, '', '/party-play.html?pin=' + pin); askName(); }
       catch (ex) { askPin(ex.message); }
     };
   }
 
   function askName(msg) {
-    const me = { avatar: QS.myCharacter() };
-    me.color = QS.charColor(me.avatar);
+    const me = { avatar: FW.myCharacter() };
+    me.color = FW.charColor(me.avatar);
     screen.innerHTML = `<div class="centered"><form class="join wide" id="f" autocomplete="off">
       <h2 style="margin:0 0 12px">Join PIN ${esc(pin)}</h2>
       ${msg ? `<div class="error-box">${esc(msg)}</div>` : ''}
-      <input class="input" id="nm" maxlength="20" placeholder="Your nickname" aria-label="Your nickname" value="${esc(localStorage.getItem('qs_nick') || '')}">
+      <input class="input" id="nm" maxlength="20" placeholder="Your nickname" aria-label="Your nickname" value="${esc(localStorage.getItem('fw_nick') || '')}">
       <div class="section">Your character</div>
       <div id="cc"></div>
       <button class="btn block lg spark" style="margin-top:16px">Join</button>
     </form></div>`;
-    QS.characterPicker(QS.$('#cc'), me);
-    QS.$('#f').onsubmit = async (e) => {
+    FW.characterPicker(FW.$('#cc'), me);
+    FW.$('#f').onsubmit = async (e) => {
       e.preventDefault();
-      const name = QS.$('#nm').value.trim();
+      const name = FW.$('#nm').value.trim();
       if (!name) return askName('Type a nickname first.');
       try {
-        const r = await QS.api('POST', `/api/party/${pin}/join`, { name, avatar: me.avatar, color: me.color });
-        localStorage.setItem('qs_nick', name); localStorage.setItem('qs_avatar', me.avatar);
-        sessionStorage.setItem('qs_party_' + pin, JSON.stringify(r));
+        const r = await FW.api('POST', `/api/party/${pin}/join`, { name, avatar: me.avatar, color: me.color });
+        localStorage.setItem('fw_nick', name); localStorage.setItem('fw_avatar', me.avatar);
+        sessionStorage.setItem('fw_party_' + pin, JSON.stringify(r));
         connect();
       } catch (ex) { askName(ex.message); }
     };
@@ -112,23 +112,23 @@
     const s = stored();
     if (!s) return askName();
     screen.innerHTML = '<div class="centered"><p>Connecting…</p></div>';
-    live = QS.live(`/api/party/${pin}/state?pid=${encodeURIComponent(s.playerId)}&key=${encodeURIComponent(s.key)}`, (d) => {
+    live = FW.live(`/api/party/${pin}/state?pid=${encodeURIComponent(s.playerId)}&key=${encodeURIComponent(s.key)}`, (d) => {
       if (d.phase === 'kicked' || d.phase === 'closed') {
-        live.stop(); sessionStorage.removeItem('qs_party_' + pin);
-        QS.$('#me-bar').classList.add('hidden');
+        live.stop(); sessionStorage.removeItem('fw_party_' + pin);
+        FW.$('#me-bar').classList.add('hidden');
         screen.innerHTML = `<div class="centered"><div><h2>${d.phase === 'kicked' ? 'You were removed from the room' : esc(d.message || 'The room has closed')}</h2><a class="btn spark" href="/party-play.html">Join another room</a></div></div>`;
         return;
       }
       const stepWas = v && v.step;
       v = d; offset = d.serverNow - Date.now();
-      if (v.step !== stepWas) QS.$$('.pg-lb').forEach((e) => e.remove());
+      if (v.step !== stepWas) FW.$$('.pg-lb').forEach((e) => e.remove());
       render(); rankCard();
-    }, { onError: (msg, status) => { if (status === 403) { live.stop(); sessionStorage.removeItem('qs_party_' + pin); askName('Please join again.'); } } });
+    }, { onError: (msg, status) => { if (status === 403) { live.stop(); sessionStorage.removeItem('fw_party_' + pin); askName('Please join again.'); } } });
   }
 
   /* ---------- the answer clock, on every phone ---------- */
   setInterval(() => {
-    const el = QS.$('#pg-timer');
+    const el = FW.$('#pg-timer');
     if (!el) return;
     const ends = v && v.talkEnds, nowMs = Date.now() + offset;
     if (!ends || ends <= nowMs - 1500 || !v.phaseAt) { el.classList.add('hidden'); return; }
@@ -137,7 +137,7 @@
     el.querySelector('i').style.transform = `scaleX(${Math.min(1, left / total)})`;
     el.querySelector('b').textContent = secs ? Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0') : "Time's up";
     el.classList.toggle('low', secs <= 10);
-    if (secs <= 5 && secs > 0 && el.dataset.last !== String(secs)) { el.dataset.last = String(secs); QS.beep(880, 0.05, 'square', 0.04); }
+    if (secs <= 5 && secs > 0 && el.dataset.last !== String(secs)) { el.dataset.last = String(secs); FW.beep(880, 0.05, 'square', 0.04); }
   }, 200);
 
   /* ---------- where am I? after each round ---------- */
@@ -163,13 +163,13 @@
     const d = rb[me.id] - ra[me.id], got = gain[me.id] || 0;
     const line = d > 0 ? 'Up ' + d + ' place' + (d > 1 ? 's' : '') + '!' : d < 0 ? 'Down ' + -d + ' place' + (d < -1 ? 's' : '') : ra[me.id] === 1 ? 'Still on top!' : 'Same place';
     const rh = Math.max(40, Math.min(58, Math.floor((window.innerHeight * 0.56) / P.length)));
-    QS.$$('.pg-lb').forEach((e) => e.remove());
+    FW.$$('.pg-lb').forEach((e) => e.remove());
     const el = document.createElement('div');
     el.className = 'pg-lb pg-lb-phone';
     el.style.setProperty('--rh', rh + 'px');
     const rows = before.map((p, i) => `<div class="pg-lb-row ${p.id === me.id ? 'me' : ''}" data-id="${p.id}" style="top:${i * rh}px">
         <span class="rk">${place(rb[p.id])}</span>
-        <span class="av">${QS.figure(p.avatar, Math.round(rh * 0.82), { bg: false })}</span>
+        <span class="av">${FW.figure(p.avatar, Math.round(rh * 0.82), { bg: false })}</span>
         <span class="nm">${esc(p.name)}${p.id === me.id ? ' (you)' : ''}</span>
         <span class="mv"></span>
         ${gain[p.id] ? `<span class="gn">+${gain[p.id]}</span>` : ''}
@@ -184,7 +184,7 @@
     el.onclick = () => el.remove();
     setTimeout(() => {
       el.classList.add('go');
-      after.forEach((p) => QS.countUp(el.querySelector(`[data-id="${p.id}"] .sc`), prev(p), p.score, 700));
+      after.forEach((p) => FW.countUp(el.querySelector(`[data-id="${p.id}"] .sc`), prev(p), p.score, 700));
     }, 700);
     setTimeout(() => {
       after.forEach((p, i) => {
@@ -197,7 +197,7 @@
         row.classList.toggle('lead', ra[p.id] === 1);
       });
       el.classList.add('done');
-      if (d > 0 || (ra[me.id] === 1 && got)) { QS.sfx.good(); if (navigator.vibrate) try { navigator.vibrate([30, 60, 30]); } catch (e) { /* */ } }
+      if (d > 0 || (ra[me.id] === 1 && got)) { FW.sfx.good(); if (navigator.vibrate) try { navigator.vibrate([30, 60, 30]); } catch (e) { /* */ } }
     }, 1600);
     setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 450); }, 9000);
   }
@@ -208,14 +208,14 @@
     const s = stored();
     let ok = false, view = null;
     // react at once: sound, buzz and the chosen button lit, before the server answers
-    QS.beep(660, 0.06, 'triangle', 0.08);
+    FW.beep(660, 0.06, 'triangle', 0.08);
     if (navigator.vibrate) try { navigator.vibrate(20); } catch (e) { /* */ }
-    if (target != null) QS.$$('[data-t]').forEach((b) => { b.classList.toggle('chosen', b.dataset.t === String(target)); });
+    if (target != null) FW.$$('[data-t]').forEach((b) => { b.classList.toggle('chosen', b.dataset.t === String(target)); });
     document.body.classList.add('pg-sending');
     try {
-      const r = await QS.api('POST', `/api/party/${pin}/act`, Object.assign({ playerId: s.playerId, key: s.key, step: v.step, target }, extra || {}));
+      const r = await FW.api('POST', `/api/party/${pin}/act`, Object.assign({ playerId: s.playerId, key: s.key, step: v.step, target }, extra || {}));
       ok = true; view = r && r.view;
-    } catch (e) { QS.toast(e.message, true); QS.$$('[data-t].chosen').forEach((b) => b.classList.toggle('chosen', false)); }
+    } catch (e) { FW.toast(e.message, true); FW.$$('[data-t].chosen').forEach((b) => b.classList.toggle('chosen', false)); }
     sending = false;
     document.body.classList.toggle('pg-sending', false);
     if (view) setTimeout(() => live.push(view), 0); else live.refresh();
@@ -225,20 +225,20 @@
   /* ---------- screens ---------- */
   const byId = (id) => v.players.find((p) => p.id === id);
   function bar() {
-    const b = QS.$('#me-bar');
+    const b = FW.$('#me-bar');
     b.classList.remove('hidden');
     const m = v.mafia;
-    b.innerHTML = `${QS.badge(v.me.avatar, v.me.color, 34)}<span>${esc(v.me.name)}</span>${m && m.myRole ? `<button class="btn on-dark sm" id="peek" type="button">My role</button>` : ''}<span class="score">${QS.num(v.me.score)}</span>`;
-    if (QS.$('#peek')) QS.$('#peek').onclick = () => QS.toast('You are ' + roleIs(m.myRole) + (m.alive ? '' : ' (out)'));
-    const ti = QS.$('#top-info');
+    b.innerHTML = `${FW.badge(v.me.avatar, v.me.color, 34)}<span>${esc(v.me.name)}</span>${m && m.myRole ? `<button class="btn on-dark sm" id="peek" type="button">My role</button>` : ''}<span class="score">${FW.num(v.me.score)}</span>`;
+    if (FW.$('#peek')) FW.$('#peek').onclick = () => FW.toast('You are ' + roleIs(m.myRole) + (m.alive ? '' : ' (out)'));
+    const ti = FW.$('#top-info');
     ti.classList.toggle('hidden', v.phase === 'lobby');
-    ti.innerHTML = QS_GAMES.emblem(v.game, 18) + esc(v.game === 'mafia' ? (m ? `Mafia · Day ${m.day}` : 'Mafia') : (NAMES[v.game] || ''));
+    ti.innerHTML = FW_GAMES.emblem(v.game, 18) + esc(v.game === 'mafia' ? (m ? `Mafia · Day ${m.day}` : 'Mafia') : (NAMES[v.game] || ''));
   }
 
   function render() {
     // redraw only when something that matters on this phone changed
     const cur = v.cur ? Object.assign({}, v.cur, { drawing: 0, right: 0, guesses: 0 }) : null;
-    if (v.game !== themed) { themed = v.game; QS_GAMES.apply(v.game); }
+    if (v.game !== themed) { themed = v.game; FW_GAMES.apply(v.game); }
     if (v.phase !== lastPhase && lastPhase === 'lobby') intro();
     lastPhase = v.phase;
     const sig = JSON.stringify([v.phase, v.step, v.myAct, v.players.map((p) => [p.id, p.alive, p.score]), v.mafia && v.mafia.partnerPicks, v.game, v.me, cur]);
@@ -250,7 +250,7 @@
   const PH = {};
   let themed = null, lastPhase = null;
   function intro() {
-    const G = QS_GAMES, g = G.G[v.game], el = document.createElement('div');
+    const G = FW_GAMES, g = G.G[v.game], el = document.createElement('div');
     el.className = 'pg-intro';
     el.style.background = G.background(v.game, '18vh');
     el.innerHTML = `<div>${G.emblem(v.game, 160)}${G.wordmark(v.game)}<p class="tl">${esc(g.tagline)}</p></div>`;
@@ -260,14 +260,14 @@
 
   PH.lobby = function () {
     screen.innerHTML = `<div class="centered"><div>
-      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin-bottom:18px">${QS_GAMES.emblem(v.game, 64)}${QS_GAMES.wordmark(v.game)}<p style="margin:0;font-weight:700;opacity:.9">${esc(QS_GAMES.G[v.game].tagline)}</p></div>
-      ${QS.figure(v.me.avatar, 150, { bg: false, mode: 'wave' })}
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin-bottom:18px">${FW_GAMES.emblem(v.game, 64)}${FW_GAMES.wordmark(v.game)}<p style="margin:0;font-weight:700;opacity:.9">${esc(FW_GAMES.G[v.game].tagline)}</p></div>
+      ${FW.figure(v.me.avatar, 150, { bg: false, mode: 'wave' })}
       <h2 style="margin:10px 0 4px">You're in, ${esc(v.me.name)}</h2>
       <p style="opacity:.85;margin:0">${v.players.length} player${v.players.length === 1 ? '' : 's'} so far. The host starts the game.</p>
     </div></div>`;
   };
 
-  const look = (title, text, mode) => `<div class="centered"><div>${QS.figure(v.me.avatar, 130, { bg: false, mode })}<h2 style="margin:12px 0 4px">${title}</h2><p style="opacity:.85;margin:0">${text || 'Look at the big screen.'}</p></div></div>`;
+  const look = (title, text, mode) => `<div class="centered"><div>${FW.figure(v.me.avatar, 130, { bg: false, mode })}<h2 style="margin:12px 0 4px">${title}</h2><p style="opacity:.85;margin:0">${text || 'Look at the big screen.'}</p></div></div>`;
 
   /** A tap-to-show card, so nobody reads your secret over your shoulder. */
   function secretCard(cls, inner) {
@@ -275,8 +275,8 @@
     screen.innerHTML = `<p class="note">${open ? 'Tap the card to hide it.' : 'Make sure nobody can see your screen.'}</p>
       <div class="secret ${open ? cls : 'hidden-card'}" id="card" role="button" tabindex="0">${open ? inner : '<p class="big" style="font-size:1.8rem">Tap to see your secret</p>'}</div>
       <div id="below"></div>`;
-    QS.$('#card').onclick = () => { shown[v.step] = !open; lastSig = ''; render(); };
-    return QS.$('#below');
+    FW.$('#card').onclick = () => { shown[v.step] = !open; lastSig = ''; render(); };
+    return FW.$('#below');
   }
 
   function pickList(list, opts) {
@@ -284,10 +284,10 @@
     const mine = v.myAct && v.myAct.target;
     return `<div class="picks">${list.map((p) => {
       const by = (opts.by || {})[p.id] || [];
-      return `<button class="pick ${mine === p.id ? 'on' : ''}" data-t="${p.id}" type="button">${by.length ? `<span class="by">${by.map((x) => QS.badge(x.avatar, x.color, 18)).join('')}</span>` : ''}${QS.figure(p.avatar, 64, { bg: false })}<span class="nm">${esc(p.name)}${p.id === v.me.id ? ' (you)' : ''}</span></button>`;
+      return `<button class="pick ${mine === p.id ? 'on' : ''}" data-t="${p.id}" type="button">${by.length ? `<span class="by">${by.map((x) => FW.badge(x.avatar, x.color, 18)).join('')}</span>` : ''}${FW.figure(p.avatar, 64, { bg: false })}<span class="nm">${esc(p.name)}${p.id === v.me.id ? ' (you)' : ''}</span></button>`;
     }).join('')}${opts.skip ? `<button class="pick skip ${mine === 'skip' ? 'on' : ''}" data-t="skip" type="button">Skip vote</button>` : ''}</div>`;
   }
-  function wirePicks() { QS.$$('[data-t]').forEach((b) => { b.onclick = () => tap(b.dataset.t); }); }
+  function wirePicks() { FW.$$('[data-t]').forEach((b) => { b.onclick = () => tap(b.dataset.t); }); }
 
   /* ---------- Odd one out ---------- */
   PH['odd-word'] = function () {
@@ -321,14 +321,14 @@
     if (!o.isOdd) { screen.innerHTML = look('Caught!', `${esc(byId(o.oddId).name)} gets one guess at the word. Watch the big screen.`); return; }
     screen.innerHTML = `<h2 class="h">You were caught!</h2><p class="note">One guess: what was the word? Get it right and you still win the round.</p>
       <div class="picks">${o.options.map((w) => `<button class="pick word ${v.myAct && v.myAct.target === w ? 'on' : ''}" data-t="${esc(w)}" type="button">${esc(w)}</button>`).join('')}</div>`;
-    QS.$$('[data-t]').forEach((b) => { b.onclick = () => { if (!v.myAct) tap(b.dataset.t); }; });
+    FW.$$('[data-t]').forEach((b) => { b.onclick = () => { if (!v.myAct) tap(b.dataset.t); }; });
   };
 
   PH['odd-end'] = function () {
     const o = v.odd, got = (o.points || {})[v.me.id] || 0;
     const won = o.isOdd ? (!o.caught || o.guessedRight) : (o.caught && !o.guessedRight);
     screen.innerHTML = look(won ? 'You win the round!' : 'Not this time', `The ${v.game === 'faker' ? 'task' : 'word'} was <b>${esc(o.word)}</b>.<br>${got ? `+${got} point${got === 1 ? '' : 's'} this round.` : 'No points this round.'}`, won ? 'cheer' : '');
-    if (won) { QS.sfx.win(); QS.confetti(60); }
+    if (won) { FW.sfx.win(); FW.confetti(60); }
   };
 
   /* ---------- Mafia ---------- */
@@ -337,7 +337,7 @@
     const partners = (m.partners || []).map(byId).filter(Boolean);
     const below = secretCard(r === 'mafia' ? 'mafia' : '', `<p class="lbl">Your role</p><p class="big">${r === 'mafia' ? 'Mafia' : ROLE[r]}</p><p style="margin:0">${ROLE_TEXT[r]}</p>${partners.length ? `<p style="margin:12px 0 0;font-weight:800">Your fellow Mafia: ${partners.map((p) => esc(p.name)).join(', ')}</p>` : ''}`);
     below.innerHTML = v.myAct ? '<p class="note">Ready. Waiting for the others…</p>' : '<button class="btn block lg spark" id="ready">I\'m ready</button>';
-    if (QS.$('#ready')) QS.$('#ready').onclick = () => tap('ready');
+    if (FW.$('#ready')) FW.$('#ready').onclick = () => tap('ready');
   };
 
   PH['maf-night'] = function () {
@@ -391,7 +391,7 @@
   PH['maf-end'] = function () {
     const m = v.mafia, mySide = m.myRole === 'mafia' ? 'mafia' : 'village', won = mySide === m.winner;
     screen.innerHTML = look(won ? 'You win!' : 'You lose', `${m.winner === 'mafia' ? 'The Mafia took the town.' : 'The village found every Mafia member.'}<br>You were ${roleIs(m.myRole)}.`, won ? 'cheer' : '');
-    if (won) { QS.sfx.win(); QS.confetti(80); if (navigator.vibrate) try { navigator.vibrate([100, 60, 200]); } catch (e) { /* */ } }
+    if (won) { FW.sfx.win(); FW.confetti(80); if (navigator.vibrate) try { navigator.vibrate([100, 60, 200]); } catch (e) { /* */ } }
   };
 
 
@@ -401,21 +401,21 @@
   const ptsLine = () => (myPts() ? `+${myPts()} point${myPts() === 1 ? '' : 's'} this round.` : 'No points this round.');
   const blank = (q) => esc(q).replace('___', '<span style="display:inline-block;border-bottom:3px solid var(--spark);width:2.2em"></span>');
   const myPlace = () => { const me = v.players.find((p) => p.id === v.me.id); return 1 + v.players.filter((p) => me && p.score > me.score).length; };
-  const finalLook = () => { const n = myPlace(); screen.innerHTML = look(n === 1 ? 'You won!' : `You came ${ord(n)}`, `${QS.num(v.me.score)} point${v.me.score === 1 ? '' : 's'}. Watch the big screen.`, n === 1 ? 'cheer' : ''); if (n === 1) { QS.sfx.win(); QS.confetti(80); } };
+  const finalLook = () => { const n = myPlace(); screen.innerHTML = look(n === 1 ? 'You won!' : `You came ${ord(n)}`, `${FW.num(v.me.score)} point${v.me.score === 1 ? '' : 's'}. Watch the big screen.`, n === 1 ? 'cheer' : ''); if (n === 1) { FW.sfx.win(); FW.confetti(80); } };
   /** A one-line answer box. After sending, it shows the answer with a way to change it. */
   function textForm(head, opts) {
     const sent = v.myAct && (opts.sent(v.myAct));
     if (sent != null && !editing[v.step]) {
       screen.innerHTML = `${head}<div class="info center"><p style="margin:0 0 4px;opacity:.8">${opts.sentLabel}</p><p style="margin:0;font-size:1.4rem;font-weight:800">${esc(String(sent))}</p></div>
         <p class="note">Waiting for the others…</p><button class="btn on-dark" id="edit" type="button">Change it</button>`;
-      QS.$('#edit').onclick = () => { editing[v.step] = true; lastSig = ''; render(); };
+      FW.$('#edit').onclick = () => { editing[v.step] = true; lastSig = ''; render(); };
       return;
     }
     screen.innerHTML = `${head}<form id="tf" autocomplete="off" style="display:flex;flex-direction:column;gap:10px">
       <input class="input" id="tx" maxlength="${opts.max || 40}" ${opts.numeric ? 'inputmode="decimal"' : ''} placeholder="${esc(opts.placeholder)}" aria-label="${esc(opts.placeholder)}" value="${sent != null ? esc(String(sent)) : ''}" style="font-size:1.2rem">
       <button class="btn block lg spark">${opts.button}</button></form>`;
-    const tx = QS.$('#tx'); tx.focus();
-    QS.$('#tf').onsubmit = async (e) => {
+    const tx = FW.$('#tx'); tx.focus();
+    FW.$('#tf').onsubmit = async (e) => {
       e.preventDefault();
       const val = tx.value.trim();
       if (!val) return;
@@ -472,11 +472,11 @@
   PH['num-q'] = function () {
     const c = C();
     textForm(`<h2 class="h" style="font-size:1.35rem">${esc(c.q)}</h2><p class="note">Type a number${c.unit ? ` (${esc(c.unit)})` : ''}. Closest wins.</p>`,
-      { sent: (a) => (a.num != null ? QS.num(a.num) : null), sentLabel: 'Your guess', placeholder: 'Your guess', button: 'Lock in my guess', numeric: true, max: 14 });
+      { sent: (a) => (a.num != null ? FW.num(a.num) : null), sentLabel: 'Your guess', placeholder: 'Your guess', button: 'Lock in my guess', numeric: true, max: 14 });
   };
   PH['num-reveal'] = function () {
     const c = C(), r = (c.results || []).find((x) => x.pid === v.me.id);
-    screen.innerHTML = look(`It's ${QS.num(c.answer)}${c.unit ? ' ' + esc(c.unit) : ''}`, `${r ? `You said ${QS.num(r.num)}, ${ord(r.rank)} closest.` : 'You didn\'t guess.'}<br>${ptsLine()}`, myPts() ? 'cheer' : '');
+    screen.innerHTML = look(`It's ${FW.num(c.answer)}${c.unit ? ' ' + esc(c.unit) : ''}`, `${r ? `You said ${FW.num(r.num)}, ${ord(r.rank)} closest.` : 'You didn\'t guess.'}<br>${ptsLine()}`, myPts() ? 'cheer' : '');
   };
 
   /* ---------- Two truths and a lie ---------- */
@@ -485,7 +485,7 @@
     if (a && a.texts && !editing[v.step]) {
       screen.innerHTML = `<h2 class="h">All set</h2><div class="info">${a.texts.map((t, i) => `<p style="margin:4px 0">${i === Number(a.target) ? '<b class="yes">Lie:</b>' : '<b class="no">True:</b>'} ${esc(t)}</p>`).join('')}</div>
         <p class="note">Waiting for the others…</p><button class="btn on-dark" id="edit" type="button">Change them</button>`;
-      QS.$('#edit').onclick = () => { editing[v.step] = true; lastSig = ''; render(); };
+      FW.$('#edit').onclick = () => { editing[v.step] = true; lastSig = ''; render(); };
       return;
     }
     const old = (a && a.texts) || ['', '', ''], lie = a ? Number(a.target) : 2;
@@ -494,11 +494,11 @@
         ${[0, 1, 2].map((i) => `<div class="info" style="display:flex;flex-direction:column;gap:6px"><input class="input" id="t${i}" maxlength="90" placeholder="Thing ${i + 1}" aria-label="Thing ${i + 1}" value="${esc(old[i])}">
           <label style="font-weight:700;display:flex;gap:8px;align-items:center"><input type="radio" name="lie" value="${i}" ${i === lie ? 'checked' : ''}> This one is the lie</label></div>`).join('')}
         <button class="btn block lg spark">Send</button></form>`;
-    QS.$('#tf').onsubmit = async (e) => {
+    FW.$('#tf').onsubmit = async (e) => {
       e.preventDefault();
-      const texts = [0, 1, 2].map((i) => QS.$('#t' + i).value.trim());
-      if (texts.some((t) => !t)) return QS.toast('Write all three.', true);
-      const l = (QS.$('input[name=lie]:checked') || {}).value;
+      const texts = [0, 1, 2].map((i) => FW.$('#t' + i).value.trim());
+      if (texts.some((t) => !t)) return FW.toast('Write all three.', true);
+      const l = (FW.$('input[name=lie]:checked') || {}).value;
       if (await tap(l, { texts })) { editing[v.step] = false; lastSig = ''; }
     };
   };
@@ -523,11 +523,11 @@
     if (v.me.id !== c.actor) { screen.innerHTML = look(`${esc(a ? a.name : '')} is acting`, 'Shout out your guesses!', 'wave'); return; }
     screen.innerHTML = `<div class="secret"><p class="lbl">Act this out, no talking</p><p class="big">${esc(c.word)}</p></div>
       <p class="note">When someone gets it, tap who:</p>
-      <div class="picks">${v.players.filter((p) => p.id !== v.me.id).map((p) => `<button class="pick" data-g="${p.id}" type="button">${QS.figure(p.avatar, 56, { bg: false })}<span class="nm">${esc(p.name)}</span></button>`).join('')}</div>
+      <div class="picks">${v.players.filter((p) => p.id !== v.me.id).map((p) => `<button class="pick" data-g="${p.id}" type="button">${FW.figure(p.avatar, 56, { bg: false })}<span class="nm">${esc(p.name)}</span></button>`).join('')}</div>
       <button class="btn on-dark block" id="skip" type="button">Skip this word</button>
       <p class="note">${c.done.filter((d) => d.got).length} guessed so far</p>`;
-    QS.$$('[data-g]').forEach((b) => { b.onclick = () => tap('got:' + b.dataset.g); });
-    QS.$('#skip').onclick = () => tap('skip');
+    FW.$$('[data-g]').forEach((b) => { b.onclick = () => tap('got:' + b.dataset.g); });
+    FW.$('#skip').onclick = () => tap('skip');
   };
   PH['char-reveal'] = function () {
     const c = C(), got = c.done.filter((d) => d.got && d.by === v.me.id).length;
@@ -542,12 +542,12 @@
     if (!pad || pad.step !== v.step) pad = { step: v.step, strokes: [], color: 0, width: 2, dirty: false };
     screen.innerHTML = `<div class="secret" style="padding:10px 14px"><p class="lbl">Draw this, no letters or numbers</p><p class="big" style="font-size:1.9rem;margin:2px 0">${esc(c.word)}</p></div>
       <canvas class="pg-board" id="pad" aria-label="Drawing board"></canvas>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center">${QS.PALETTE.map((col, i) => `<button type="button" data-col="${i}" aria-label="${i === 7 ? 'Eraser' : 'Colour ' + (i + 1)}" style="width:34px;height:34px;border-radius:50%;background:${col};border:3px solid ${i === pad.color ? 'var(--spark)' : 'rgba(255,255,255,.3)'};cursor:pointer">${i === 7 ? '⌫' : ''}</button>`).join('')}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center">${FW.PALETTE.map((col, i) => `<button type="button" data-col="${i}" aria-label="${i === 7 ? 'Eraser' : 'Colour ' + (i + 1)}" style="width:34px;height:34px;border-radius:50%;background:${col};border:3px solid ${i === pad.color ? 'var(--spark)' : 'rgba(255,255,255,.3)'};cursor:pointer">${i === 7 ? '⌫' : ''}</button>`).join('')}</div>
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">${[1, 2, 3, 4].map((w) => `<button type="button" class="btn sm ${w === pad.width ? 'spark' : 'on-dark'}" data-w="${w}">${['', 'Thin', 'Medium', 'Thick', 'Huge'][w]}</button>`).join('')}
         <button type="button" class="btn sm on-dark" id="undo">Undo</button><button type="button" class="btn sm on-dark" id="clear">Clear</button></div>
       <p class="note"><span id="left"></span></p>`;
-    const cv = QS.$('#pad');
-    const repaint = () => QS.paint(cv, pad.strokes);
+    const cv = FW.$('#pad');
+    const repaint = () => FW.paint(cv, pad.strokes);
     repaint();
     const pt = (e) => { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) * 1000 / r.width), Math.round((e.clientY - r.top) * 1000 / r.width)]; };
     let cur = null;
@@ -559,21 +559,21 @@
       p.push(x, y); pad.dirty = true; repaint();
     };
     cv.onpointerup = cv.onpointercancel = () => { cur = null; };
-    QS.$$('[data-col]').forEach((b) => { b.onclick = () => { pad.color = Number(b.dataset.col); drawPad(); }; });
-    QS.$$('[data-w]').forEach((b) => { b.onclick = () => { pad.width = Number(b.dataset.w); drawPad(); }; });
-    QS.$('#undo').onclick = () => { pad.strokes.pop(); pad.dirty = true; repaint(); };
-    QS.$('#clear').onclick = () => { pad.strokes = []; pad.dirty = true; repaint(); };
+    FW.$$('[data-col]').forEach((b) => { b.onclick = () => { pad.color = Number(b.dataset.col); drawPad(); }; });
+    FW.$$('[data-w]').forEach((b) => { b.onclick = () => { pad.width = Number(b.dataset.w); drawPad(); }; });
+    FW.$('#undo').onclick = () => { pad.strokes.pop(); pad.dirty = true; repaint(); };
+    FW.$('#clear').onclick = () => { pad.strokes = []; pad.dirty = true; repaint(); };
   }
   // the drawer's phone sends the drawing to the big screen a couple of times a second
   setInterval(async () => {
     if (!pad || !pad.dirty || !v || v.phase !== 'draw-turn' || pad.step !== v.step || pad.sending) return;
     pad.dirty = false; pad.sending = true;
     const s = stored();
-    try { await QS.api('POST', `/api/party/${pin}/draw`, { playerId: s.playerId, key: s.key, strokes: pad.strokes }); } catch (e) { /* the turn may have ended */ }
+    try { await FW.api('POST', `/api/party/${pin}/draw`, { playerId: s.playerId, key: s.key, strokes: pad.strokes }); } catch (e) { /* the turn may have ended */ }
     pad.sending = false;
   }, 450);
   setInterval(() => {
-    const el = QS.$('#left');
+    const el = FW.$('#left');
     if (!el || !v || !v.talkEnds) return;
     const left = Math.max(0, Math.ceil((v.talkEnds - (Date.now() + offset)) / 1000));
     el.textContent = left + ' seconds left';
@@ -582,7 +582,7 @@
     const c = C();
     if (c.isDrawer) return drawPad();
     const lg = c.lastGuess;
-    if (lg && lg.correct) { screen.innerHTML = look('You got it!', `It's <b>${esc(c.word)}</b>. Shh, don't tell the others.`, 'cheer'); QS.sfx.good(); return; }
+    if (lg && lg.correct) { screen.innerHTML = look('You got it!', `It's <b>${esc(c.word)}</b>. Shh, don't tell the others.`, 'cheer'); FW.sfx.good(); return; }
     const d = byId(c.drawer);
     textForm(`<h2 class="h">What is ${esc(d ? d.name : '')} drawing?</h2><p class="note">Look at the big screen. ${esc(c.hint)}</p>${lg ? `<p class="note"><b class="yes" style="color:#ff8a8a">${esc(lg.text)}</b> is not it. Try again!</p>` : ''}`,
       { sent: () => null, sentLabel: '', placeholder: 'Your guess', button: 'Guess', max: 40 });
@@ -601,7 +601,7 @@
     let rank = 0;
     const rows = ranked.map((p, i) => {
       if (!i || p.score !== ranked[i - 1].score) rank = i + 1;
-      return `<div class="pg-final-row ${p.id === v.me.id ? 'me' : ''} ${rank === 1 ? 'lead' : ''}"><span class="rk">${place(rank)}</span><span class="av">${QS.figure(p.avatar, 40, { bg: false })}</span><span class="nm">${esc(p.name)}${p.id === v.me.id ? ' (you)' : ''}</span><span class="sc">${p.score}</span></div>`;
+      return `<div class="pg-final-row ${p.id === v.me.id ? 'me' : ''} ${rank === 1 ? 'lead' : ''}"><span class="rk">${place(rank)}</span><span class="av">${FW.figure(p.avatar, 40, { bg: false })}</span><span class="nm">${esc(p.name)}${p.id === v.me.id ? ' (you)' : ''}</span><span class="sc">${p.score}</span></div>`;
     }).join('');
     screen.insertAdjacentHTML('beforeend', `<div class="pg-final"><h3>Final leaderboard</h3>${rows}</div>`);
   };

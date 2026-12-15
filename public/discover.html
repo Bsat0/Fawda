@@ -25,39 +25,39 @@
 <script src="/js/common.js"></script>
 <script>
 (async function () {
-  const user = await QS.nav('library');
-  try { await QS.requireUser(); } catch (e) { return; }
-  const { categories } = await QS.me();
+  const user = await FW.nav('library');
+  try { await FW.requireUser(); } catch (e) { return; }
+  const { categories } = await FW.me();
   let cat = '';
-  QS.$('#cats').innerHTML = ['All'].concat(categories).map((c) => `<button data-c="${c === 'All' ? '' : QS.esc(c)}" class="${c === 'All' ? 'on' : ''}">${QS.esc(c)}</button>`).join('');
-  QS.$('#cats').onclick = (e) => {
+  FW.$('#cats').innerHTML = ['All'].concat(categories).map((c) => `<button data-c="${c === 'All' ? '' : FW.esc(c)}" class="${c === 'All' ? 'on' : ''}">${FW.esc(c)}</button>`).join('');
+  FW.$('#cats').onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
     cat = b.dataset.c;
-    QS.$$('#cats button').forEach((x) => x.classList.toggle('on', x === b));
+    FW.$$('#cats button').forEach((x) => x.classList.toggle('on', x === b));
     load();
   };
   let t;
-  QS.$('#search').addEventListener('input', () => { clearTimeout(t); t = setTimeout(load, 250); });
+  FW.$('#search').addEventListener('input', () => { clearTimeout(t); t = setTimeout(load, 250); });
 
   async function load() {
-    const q = encodeURIComponent(QS.$('#search').value.trim());
-    const { quizzes } = await QS.api('GET', `/api/quizzes/public?q=${q}&category=${encodeURIComponent(cat)}`);
-    const grid = QS.$('#grid');
+    const q = encodeURIComponent(FW.$('#search').value.trim());
+    const { quizzes } = await FW.api('GET', `/api/quizzes/public?q=${q}&category=${encodeURIComponent(cat)}`);
+    const grid = FW.$('#grid');
     grid.style.display = quizzes.length ? '' : 'block';
-    grid.innerHTML = quizzes.length ? quizzes.map((x) => QS.quizCard(x, `
+    grid.innerHTML = quizzes.length ? quizzes.map((x) => FW.quizCard(x, `
         <button class="btn sm" data-host="${x.id}">▶ Host</button>
         <a class="btn secondary sm" href="/challenge.html?practice=${x.id}">Solo</a>
         ${x.mine ? `<a class="btn ghost sm" href="/editor.html?id=${x.id}">Edit</a>` : `<button class="btn ghost sm" data-copy="${x.id}" title="Copy to my quizzes">📄 Copy</button>`}`)).join('')
       : `<div class="empty"><div class="big">🔎</div><h3>No quizzes found</h3><p class="muted">Try another word or category — or make the quiz yourself.</p><a class="btn" href="/editor.html">Create a quiz</a></div>`;
   }
-  QS.$('#grid').addEventListener('click', async (e) => {
+  FW.$('#grid').addEventListener('click', async (e) => {
     const h = e.target.closest('[data-host]');
-    if (h) return QS.hostQuiz(h.dataset.host);
+    if (h) return FW.hostQuiz(h.dataset.host);
     const c = e.target.closest('[data-copy]');
     if (c) {
       if (!user) { location.href = '/login.html?next=/discover.html'; return; }
-      try { const r = await QS.api('POST', `/api/quizzes/${c.dataset.copy}/duplicate`); QS.toast('Copied to your quizzes'); location.href = '/editor.html?id=' + r.quiz.id; }
-      catch (ex) { QS.toast(ex.message, true); }
+      try { const r = await FW.api('POST', `/api/quizzes/${c.dataset.copy}/duplicate`); FW.toast('Copied to your quizzes'); location.href = '/editor.html?id=' + r.quiz.id; }
+      catch (ex) { FW.toast(ex.message, true); }
     }
   });
   load();

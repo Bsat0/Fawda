@@ -83,25 +83,25 @@
 <script>
 (async function () {
   let user;
-  try { user = await QS.requireUser(); } catch (e) { return; }
-  const { categories, times } = await QS.me();
-  const esc = QS.esc;
+  try { user = await FW.requireUser(); } catch (e) { return; }
+  const { categories, times } = await FW.me();
+  const esc = FW.esc;
   const TYPES = { quiz: ['🔠', 'Multiple choice'], truefalse: ['✅', 'True or false'], type: ['⌨️', 'Type answer'], poll: ['📊', 'Poll (no points)'] };
 
   const blankQ = (type) => ({ id: Math.random().toString(36).slice(2, 10), type: type || 'quiz', text: '', image: '', time: type === 'truefalse' ? 10 : 20, points: type === 'poll' ? 0 : 1, options: ['', '', '', ''], correct: [], answers: [''] });
 
-  let quiz = { id: QS.param('id'), title: 'Untitled quiz', description: '', category: 'General', emoji: '🎯', color: QS.COLORS[Math.floor(Math.random() * QS.COLORS.length)], visibility: 'private', questions: [blankQ()] };
+  let quiz = { id: FW.param('id'), title: 'Untitled quiz', description: '', category: 'General', emoji: '🎯', color: FW.COLORS[Math.floor(Math.random() * FW.COLORS.length)], visibility: 'private', questions: [blankQ()] };
   let problems = [];
   let sel = 0;
 
   if (quiz.id) {
     try {
-      const r = await QS.api('GET', '/api/quizzes/' + quiz.id);
+      const r = await FW.api('GET', '/api/quizzes/' + quiz.id);
       if (!r.quiz.mine) throw new Error('You can only edit your own quizzes.');
       quiz = Object.assign(quiz, r.quiz);
       quiz.questions = quiz.questions.length ? quiz.questions.map(fill) : [blankQ()];
       problems = r.quiz.problems;
-    } catch (e) { QS.toast(e.message, true); setTimeout(() => (location.href = '/dashboard.html#quizzes'), 1500); return; }
+    } catch (e) { FW.toast(e.message, true); setTimeout(() => (location.href = '/dashboard.html#quizzes'), 1500); return; }
   }
   function fill(q) {
     const b = blankQ(q.type);
@@ -113,7 +113,7 @@
 
   /* ---------- saving ---------- */
   let dirty = false, saving = false, saveTimer = null;
-  const status = (t) => { QS.$('#status').textContent = t; };
+  const status = (t) => { FW.$('#status').textContent = t; };
   function changed() {
     dirty = true; status('Unsaved changes');
     clearTimeout(saveTimer); saveTimer = setTimeout(save, 900);
@@ -132,7 +132,7 @@
     if (!dirty) return;
     saving = true; status('Saving…'); dirty = false;
     try {
-      const r = quiz.id ? await QS.api('PUT', '/api/quizzes/' + quiz.id, payload()) : await QS.api('POST', '/api/quizzes', payload());
+      const r = quiz.id ? await FW.api('PUT', '/api/quizzes/' + quiz.id, payload()) : await FW.api('POST', '/api/quizzes', payload());
       if (!quiz.id) { quiz.id = r.quiz.id; history.replaceState(null, '', '/editor.html?id=' + quiz.id); }
       problems = r.quiz.problems;
       status('All changes saved ✓');
@@ -152,19 +152,19 @@
     return false;
   }
   function paintSide() {
-    QS.$('#side').innerHTML = quiz.questions.map((q, i) => `
+    FW.$('#side').innerHTML = quiz.questions.map((q, i) => `
       <div class="qitem ${i === sel ? 'on' : ''}" data-i="${i}" tabindex="0" role="button" aria-label="Question ${i + 1}">
         <span class="n">${i + 1}</span>
         <div style="flex:1;min-width:0"><div class="t ${q.text.trim() ? '' : 'empty'}">${esc(q.text.trim() || 'Empty question')}</div>
         <div class="ty">${TYPES[q.type][0]} ${TYPES[q.type][1]} · ${q.time}s ${qProblem(q) ? '<span class="warn">· needs work</span>' : ''}</div></div>
       </div>`).join('') + `<div class="add-wrap"><button class="btn block sm" id="add-q" style="margin-top:6px">＋ Add question</button></div>`;
   }
-  QS.$('#side').addEventListener('click', (e) => {
+  FW.$('#side').addEventListener('click', (e) => {
     if (e.target.closest('#add-q')) return addQuestion();
     const it = e.target.closest('.qitem');
     if (it) { sel = Number(it.dataset.i); paintSide(); paintMain(); }
   });
-  QS.$('#side').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.classList.contains('qitem')) e.target.click(); });
+  FW.$('#side').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.classList.contains('qitem')) e.target.click(); });
 
   function addQuestion() {
     const last = quiz.questions[quiz.questions.length - 1];
@@ -173,26 +173,26 @@
     quiz.questions.push(q);
     sel = quiz.questions.length - 1;
     paintSide(); paintMain(); changed();
-    setTimeout(() => { const t = QS.$('#q-text'); if (t) t.focus(); }, 30);
+    setTimeout(() => { const t = FW.$('#q-text'); if (t) t.focus(); }, 30);
   }
 
   /* ---------- main editor ---------- */
   function paintProblems() {
-    const box = QS.$('#problems');
+    const box = FW.$('#problems');
     if (!box) return;
     box.innerHTML = problems.length ? `<div class="problems">Before you can host this quiz:<ul>${problems.slice(0, 4).map((p) => `<li>${esc(p)}</li>`).join('')}${problems.length > 4 ? `<li>…and ${problems.length - 4} more</li>` : ''}</ul></div>` : '';
-    QS.$('#host-btn').disabled = !!problems.length || !quiz.id;
-    QS.$('#test-btn').disabled = !!problems.length || !quiz.id;
+    FW.$('#host-btn').disabled = !!problems.length || !quiz.id;
+    FW.$('#test-btn').disabled = !!problems.length || !quiz.id;
   }
 
   function paintMain() {
     const q = quiz.questions[sel];
-    const main = QS.$('#main');
+    const main = FW.$('#main');
     let answersHtml = '';
     if (q.type === 'quiz' || q.type === 'poll') {
       answersHtml = `<div class="opts">${q.options.map((o, i) => `
         <div class="opt" style="--c:var(--a${i})">
-          <span class="shape">${QS.SHAPES[i]}</span>
+          <span class="shape">${FW.SHAPES[i]}</span>
           <input type="text" data-opt="${i}" value="${esc(o)}" maxlength="120" placeholder="Answer ${i + 1}${i >= 2 ? ' (optional)' : ''}" aria-label="Answer ${i + 1}">
           ${q.type === 'quiz' ? `<button class="correct-toggle ${q.correct.includes(i) ? 'on' : ''}" data-correct="${i}" title="Mark as correct" aria-label="Mark answer ${i + 1} as correct" aria-pressed="${q.correct.includes(i)}">✓</button>` : ''}
           ${q.options.length > 2 ? `<button class="rm" data-rm="${i}" aria-label="Remove answer ${i + 1}">✕</button>` : ''}
@@ -201,7 +201,7 @@
         ${q.type === 'quiz' ? '<span class="small muted">Tap ✓ to mark the right answer. You can mark more than one.</span>' : '<span class="small muted">Polls collect opinions — there is no right answer.</span>'}</div>`;
     } else if (q.type === 'truefalse') {
       answersHtml = `<div class="opts">${['True', 'False'].map((o, i) => `
-        <div class="opt" style="--c:var(--a${i})"><span class="shape">${QS.SHAPES[i]}</span><input type="text" value="${o}" readonly tabindex="-1">
+        <div class="opt" style="--c:var(--a${i})"><span class="shape">${FW.SHAPES[i]}</span><input type="text" value="${o}" readonly tabindex="-1">
         <button class="correct-toggle ${q.correct[0] === i ? 'on' : ''}" data-tf="${i}" aria-label="${o} is correct" aria-pressed="${q.correct[0] === i}">✓</button></div>`).join('')}</div>
         <p class="small muted" style="margin-top:10px">Tap ✓ on the right answer.</p>`;
     } else {
@@ -232,7 +232,7 @@
     paintProblems();
   }
 
-  const main = QS.$('#main');
+  const main = FW.$('#main');
   main.addEventListener('input', (e) => {
     const q = quiz.questions[sel];
     const t = e.target;
@@ -283,23 +283,23 @@
     } else if (b.id === 'q-dup') {
       const c = JSON.parse(JSON.stringify(q)); c.id = Math.random().toString(36).slice(2, 10);
       quiz.questions.splice(sel + 1, 0, c); sel++;
-      QS.toast('Question duplicated');
+      FW.toast('Question duplicated');
     } else if (b.id === 'q-del') {
-      if (q.text.trim() && !(await QS.confirm('Delete this question?', q.text, 'Delete', true))) return;
+      if (q.text.trim() && !(await FW.confirm('Delete this question?', q.text, 'Delete', true))) return;
       quiz.questions.splice(sel, 1);
       if (!quiz.questions.length) quiz.questions.push(blankQ());
       sel = Math.min(sel, quiz.questions.length - 1);
     } else if (b.id === 'q-add2') return addQuestion();
     else return;
     paintMain(); paintSide(); changed();
-    if (b.id === 'add-opt') { const ins = QS.$$('[data-opt]'); ins[ins.length - 1].focus(); }
-    if (b.id === 'add-ans') { const ins = QS.$$('[data-ans]'); ins[ins.length - 1].focus(); }
+    if (b.id === 'add-opt') { const ins = FW.$$('[data-opt]'); ins[ins.length - 1].focus(); }
+    if (b.id === 'add-ans') { const ins = FW.$$('[data-ans]'); ins[ins.length - 1].focus(); }
   });
 
   /* ---------- quiz settings ---------- */
-  function paintTitle() { QS.$('#title-btn').textContent = quiz.emoji + ' ' + quiz.title; document.title = quiz.title + ' — Fawda editor'; }
+  function paintTitle() { FW.$('#title-btn').textContent = quiz.emoji + ' ' + quiz.title; document.title = quiz.title + ' — Fawda editor'; }
   function openSettings(first) {
-    QS.modal(`<h2>${first ? 'Name your quiz' : 'Quiz settings'}</h2>
+    FW.modal(`<h2>${first ? 'Name your quiz' : 'Quiz settings'}</h2>
       <label class="field">Title<input class="input" id="s-title" maxlength="120" value="${esc(quiz.title === 'Untitled quiz' && first ? '' : quiz.title)}" placeholder="e.g. Knots and Lashings"></label>
       <label class="field">Description <span class="hint">Optional</span><textarea class="input" id="s-desc" maxlength="500" rows="2">${esc(quiz.description)}</textarea></label>
       <div class="row" style="align-items:flex-start">
@@ -307,13 +307,13 @@
         <label class="field" style="flex:1">Who can see it<select class="input" id="s-vis"><option value="private" ${quiz.visibility === 'private' ? 'selected' : ''}>Only me</option><option value="public" ${quiz.visibility === 'public' ? 'selected' : ''}>All hosts on this site</option></select></label>
       </div>
       <div class="field" style="margin-bottom:6px">Cover icon</div>
-      <div class="emojis" id="s-emojis">${QS.EMOJIS.map((x) => `<button type="button" class="${x === quiz.emoji ? 'on' : ''}">${x}</button>`).join('')}</div>
+      <div class="emojis" id="s-emojis">${FW.EMOJIS.map((x) => `<button type="button" class="${x === quiz.emoji ? 'on' : ''}">${x}</button>`).join('')}</div>
       <div class="field" style="margin:14px 0 6px">Cover colour</div>
-      <div class="swatches" id="s-colors">${QS.COLORS.map((c) => `<button type="button" style="background:${c}" data-c="${c}" class="${c === quiz.color ? 'on' : ''}" aria-label="Colour ${c}"></button>`).join('')}</div>
+      <div class="swatches" id="s-colors">${FW.COLORS.map((c) => `<button type="button" style="background:${c}" data-c="${c}" class="${c === quiz.color ? 'on' : ''}" aria-label="Colour ${c}"></button>`).join('')}</div>
       <div class="row"><button class="btn" id="s-done">${first ? 'Start adding questions' : 'Done'}</button></div>`, (m, close) => {
       let emoji = quiz.emoji, color = quiz.color;
-      m.querySelector('#s-emojis').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; emoji = b.textContent; QS.$$('#s-emojis button').forEach((x) => x.classList.toggle('on', x === b)); };
-      m.querySelector('#s-colors').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; color = b.dataset.c; QS.$$('#s-colors button').forEach((x) => x.classList.toggle('on', x === b)); };
+      m.querySelector('#s-emojis').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; emoji = b.textContent; FW.$$('#s-emojis button').forEach((x) => x.classList.toggle('on', x === b)); };
+      m.querySelector('#s-colors').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; color = b.dataset.c; FW.$$('#s-colors button').forEach((x) => x.classList.toggle('on', x === b)); };
       m.querySelector('#s-done').onclick = () => {
         quiz.title = m.querySelector('#s-title').value.trim() || 'Untitled quiz';
         quiz.description = m.querySelector('#s-desc').value.trim();
@@ -321,13 +321,13 @@
         quiz.visibility = m.querySelector('#s-vis').value;
         quiz.emoji = emoji; quiz.color = color;
         close(); paintTitle(); changed();
-        if (first) setTimeout(() => QS.$('#q-text').focus(), 50);
+        if (first) setTimeout(() => FW.$('#q-text').focus(), 50);
       };
       m.querySelector('#s-title').addEventListener('keydown', (e) => { if (e.key === 'Enter') m.querySelector('#s-done').click(); });
     });
   }
-  QS.$('#title-btn').onclick = () => openSettings(false);
-  QS.$('#settings-btn').onclick = () => openSettings(false);
+  FW.$('#title-btn').onclick = () => openSettings(false);
+  FW.$('#settings-btn').onclick = () => openSettings(false);
 
   /* ---------- paste questions ---------- */
   function parsePasted(text) {
@@ -356,7 +356,7 @@
     }).filter(Boolean);
   }
   function openPaste() {
-    QS.modal(`<h2>📋 Paste your questions</h2>
+    FW.modal(`<h2>📋 Paste your questions</h2>
       <p class="muted small">Put each question on its own line, then its answers below it. Put a <b>*</b> before the right answer. Leave an empty line between questions.</p>
       <div class="help-code">What is the scout motto?
 *Be Prepared
@@ -387,19 +387,19 @@ False</div>
         quiz.questions.push(...qs);
         sel = onlyBlank ? 0 : quiz.questions.length - qs.length;
         close(); paintSide(); paintMain(); changed();
-        QS.toast(`Added ${qs.length} question${qs.length > 1 ? 's' : ''}`);
+        FW.toast(`Added ${qs.length} question${qs.length > 1 ? 's' : ''}`);
       };
     });
   }
-  QS.$('#paste-btn').onclick = openPaste;
+  FW.$('#paste-btn').onclick = openPaste;
 
   /* ---------- host / try ---------- */
   async function ensureSaved() { clearTimeout(saveTimer); if (dirty || !quiz.id) { dirty = true; await save(); } return !problems.length && quiz.id; }
-  QS.$('#host-btn').onclick = async () => { if (await ensureSaved()) QS.hostQuiz(quiz.id); else QS.toast('Fix the problems listed above first.', true); };
-  QS.$('#test-btn').onclick = async () => { if (await ensureSaved()) location.href = '/challenge.html?practice=' + quiz.id; else QS.toast('Fix the problems listed above first.', true); };
+  FW.$('#host-btn').onclick = async () => { if (await ensureSaved()) FW.hostQuiz(quiz.id); else FW.toast('Fix the problems listed above first.', true); };
+  FW.$('#test-btn').onclick = async () => { if (await ensureSaved()) location.href = '/challenge.html?practice=' + quiz.id; else FW.toast('Fix the problems listed above first.', true); };
 
   paintTitle(); paintSide(); paintMain();
-  if (!quiz.id) { status('Not saved yet'); if (QS.param('paste')) openPaste(); else openSettings(true); }
+  if (!quiz.id) { status('Not saved yet'); if (FW.param('paste')) openPaste(); else openSettings(true); }
   else status('All changes saved ✓');
 })();
 </script>

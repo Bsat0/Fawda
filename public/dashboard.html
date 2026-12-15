@@ -121,26 +121,26 @@
 <script src="/js/common.js"></script>
 <script>
 (async function () {
-  await QS.nav('dashboard');
+  await FW.nav('dashboard');
   let user;
-  try { user = await QS.requireUser(); } catch (e) { return; }
-  const esc = QS.esc;
+  try { user = await FW.requireUser(); } catch (e) { return; }
+  const esc = FW.esc;
 
   function paintHello() {
-    QS.$('#h-av').textContent = QS.initials(user.displayName);
-    QS.$('#h-name').textContent = user.displayName;
+    FW.$('#h-av').textContent = FW.initials(user.displayName);
+    FW.$('#h-name').textContent = user.displayName;
   }
   paintHello();
 
   /* ---------- tabs ---------- */
   const loaded = {};
   function show(tab) {
-    if (!QS.$(`[data-panel="${tab}"]`)) tab = 'overview';
-    QS.$$('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
-    QS.$$('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== tab));
+    if (!FW.$(`[data-panel="${tab}"]`)) tab = 'overview';
+    FW.$$('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+    FW.$$('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== tab));
     if (!loaded[tab] && loaders[tab]) { loaded[tab] = true; loaders[tab](); }
   }
-  QS.$('#tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) location.hash = b.dataset.tab; };
+  FW.$('#tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) location.hash = b.dataset.tab; };
   window.addEventListener('hashchange', () => show(location.hash.slice(1)));
 
   const stat = (num, lbl) => `<div class="stat"><div class="num">${num}</div><div class="lbl">${lbl}</div></div>`;
@@ -151,14 +151,14 @@
     const place = h.rank ? `#${h.rank}${h.players ? ' of ' + h.players : ''}` : '';
     const acc = h.gradable ? Math.round((h.correct / h.gradable) * 100) + '% correct' : '';
     return `<div class="list-row"><div class="em">${esc(h.emoji || '🎯')}</div>
-      <div class="main"><b>${esc(h.title)}</b><span class="small muted">${kind} · ${QS.when(h.at)}${acc ? ' · ' + acc : ''}</span></div>
-      <div style="text-align:right"><b>${QS.num(h.score)}</b><div class="small muted">${place || 'points'}</div></div></div>`;
+      <div class="main"><b>${esc(h.title)}</b><span class="small muted">${kind} · ${FW.when(h.at)}${acc ? ' · ' + acc : ''}</span></div>
+      <div style="text-align:right"><b>${FW.num(h.score)}</b><div class="small muted">${place || 'points'}</div></div></div>`;
   }
 
   /* ---------- quizzes ---------- */
   let quizzes = [];
   async function loadQuizzes() {
-    quizzes = (await QS.api('GET', '/api/quizzes/mine')).quizzes;
+    quizzes = (await FW.api('GET', '/api/quizzes/mine')).quizzes;
     paintQuizzes();
   }
   function quizActions(q) {
@@ -169,27 +169,27 @@
       <div class="menu"><button class="btn ghost sm" data-act="menu" data-id="${q.id}" aria-label="More actions">⋯</button></div>`;
   }
   function paintQuizzes() {
-    const term = QS.$('#quiz-search').value.trim().toLowerCase();
+    const term = FW.$('#quiz-search').value.trim().toLowerCase();
     const list = quizzes.filter((q) => !term || q.title.toLowerCase().includes(term));
-    QS.$('#quiz-grid').innerHTML = list.length ? list.map((q) => QS.quizCard(q, quizActions(q))).join('')
+    FW.$('#quiz-grid').innerHTML = list.length ? list.map((q) => FW.quizCard(q, quizActions(q))).join('')
       : empty('📝', quizzes.length ? 'No quizzes match' : 'No quizzes yet', quizzes.length ? 'Try another word.' : 'Create your first quiz, or copy one from Discover.', quizzes.length ? '' : '<a class="btn" href="/editor.html">Create a quiz</a>');
-    if (!list.length) QS.$('#quiz-grid').style.display = 'block'; else QS.$('#quiz-grid').style.display = '';
-    QS.$('#recent-quizzes').innerHTML = quizzes.length ? `<div class="list">${quizzes.slice(0, 4).map((q) => `
+    if (!list.length) FW.$('#quiz-grid').style.display = 'block'; else FW.$('#quiz-grid').style.display = '';
+    FW.$('#recent-quizzes').innerHTML = quizzes.length ? `<div class="list">${quizzes.slice(0, 4).map((q) => `
       <div class="list-row"><div class="em" style="background:${esc(q.color)}">${esc(q.emoji)}</div>
-      <a class="main" href="/editor.html?id=${q.id}"><b>${esc(q.title)}</b><span class="small muted">${q.questionCount} questions · edited ${QS.when(q.updatedAt)}</span></a>
+      <a class="main" href="/editor.html?id=${q.id}"><b>${esc(q.title)}</b><span class="small muted">${q.questionCount} questions · edited ${FW.when(q.updatedAt)}</span></a>
       ${q.problems ? '<span class="pill warn">Draft</span>' : `<button class="btn sm" data-act="host" data-id="${q.id}">▶ Host</button>`}</div>`).join('')}</div>`
       : empty('✏️', 'Nothing here yet', 'Your quizzes will show up here.', '<a class="btn sm" href="/editor.html">Create a quiz</a>');
   }
-  QS.$('#quiz-search').addEventListener('input', paintQuizzes);
+  FW.$('#quiz-search').addEventListener('input', paintQuizzes);
 
   document.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-act]');
-    if (!b) { QS.$$('.menu-pop').forEach((m) => m.remove()); return; }
+    if (!b) { FW.$$('.menu-pop').forEach((m) => m.remove()); return; }
     const id = b.dataset.id;
-    if (b.dataset.act === 'host') QS.hostQuiz(id);
-    if (b.dataset.act === 'challenge') QS.challengeQuiz(id);
+    if (b.dataset.act === 'host') FW.hostQuiz(id);
+    if (b.dataset.act === 'challenge') FW.challengeQuiz(id);
     if (b.dataset.act === 'menu') {
-      QS.$$('.menu-pop').forEach((m) => m.remove());
+      FW.$$('.menu-pop').forEach((m) => m.remove());
       const pop = document.createElement('div');
       pop.className = 'menu-pop';
       pop.innerHTML = `<button data-act="practice" data-id="${id}">🎯 Play solo</button><button data-act="dup" data-id="${id}">📄 Duplicate</button><button class="del" data-act="del" data-id="${id}">🗑 Delete</button>`;
@@ -198,33 +198,33 @@
     }
     if (b.dataset.act === 'practice') location.href = '/challenge.html?practice=' + id;
     if (b.dataset.act === 'dup') {
-      try { await QS.api('POST', `/api/quizzes/${id}/duplicate`); QS.toast('Copy made'); loadQuizzes(); } catch (ex) { QS.toast(ex.message, true); }
+      try { await FW.api('POST', `/api/quizzes/${id}/duplicate`); FW.toast('Copy made'); loadQuizzes(); } catch (ex) { FW.toast(ex.message, true); }
     }
     if (b.dataset.act === 'del') {
       const q = quizzes.find((x) => x.id === id);
-      if (await QS.confirm('Delete this quiz?', `"${q ? q.title : ''}" will be gone for good. Reports from past games stay.`, 'Delete', true)) {
-        try { await QS.api('DELETE', '/api/quizzes/' + id); QS.toast('Quiz deleted'); loadQuizzes(); } catch (ex) { QS.toast(ex.message, true); }
+      if (await FW.confirm('Delete this quiz?', `"${q ? q.title : ''}" will be gone for good. Reports from past games stay.`, 'Delete', true)) {
+        try { await FW.api('DELETE', '/api/quizzes/' + id); FW.toast('Quiz deleted'); loadQuizzes(); } catch (ex) { FW.toast(ex.message, true); }
       }
     }
   });
 
-  QS.$('#paste-new').onclick = () => { location.href = '/editor.html?paste=1'; };
+  FW.$('#paste-new').onclick = () => { location.href = '/editor.html?paste=1'; };
 
   /* ---------- loaders ---------- */
   const loaders = {
     async overview() {
-      const d = await QS.api('GET', '/api/dashboard');
-      QS.$('#creator-stats').innerHTML = stat(d.creator.quizzes, 'Quizzes') + stat(d.creator.questions, 'Questions written') + stat(d.creator.games, 'Live games hosted') + stat(d.creator.challenges, 'Challenges') + stat(QS.num(d.creator.playersReached), 'Players reached');
-      const { reports } = await QS.api('GET', '/api/reports');
-      QS.$('#recent-results').innerHTML = reports.length ? `<div class="list">${reports.slice(0, 4).map((r) => `<div class="list-row"><div class="em">${esc(r.emoji)}</div>
-        <a class="main" href="/report.html?id=${r.id}"><b>${esc(r.title)}</b><span class="small muted">${QS.when(r.endedAt)} · ${r.players} player${r.players === 1 ? '' : 's'}${r.winner ? ' · 🏆 ' + esc(r.winner) : ''}</span></a></div>`).join('')}</div>`
+      const d = await FW.api('GET', '/api/dashboard');
+      FW.$('#creator-stats').innerHTML = stat(d.creator.quizzes, 'Quizzes') + stat(d.creator.questions, 'Questions written') + stat(d.creator.games, 'Live games hosted') + stat(d.creator.challenges, 'Challenges') + stat(FW.num(d.creator.playersReached), 'Players reached');
+      const { reports } = await FW.api('GET', '/api/reports');
+      FW.$('#recent-results').innerHTML = reports.length ? `<div class="list">${reports.slice(0, 4).map((r) => `<div class="list-row"><div class="em">${esc(r.emoji)}</div>
+        <a class="main" href="/report.html?id=${r.id}"><b>${esc(r.title)}</b><span class="small muted">${FW.when(r.endedAt)} · ${r.players} player${r.players === 1 ? '' : 's'}${r.winner ? ' · 🏆 ' + esc(r.winner) : ''}</span></a></div>`).join('')}</div>`
         : empty('🎮', 'No games yet', 'Host a quiz and its results land here.', '<a class="btn sm" href="#quizzes">Host a quiz</a>');
       if (!loaded.quizzes) { loaded.quizzes = true; loadQuizzes(); }
     },
     quizzes: loadQuizzes,
     async challenges() {
-      const { challenges } = await QS.api('GET', '/api/challenges/mine');
-      QS.$('#challenge-list').innerHTML = challenges.length ? `<div class="list">${challenges.map((c) => `
+      const { challenges } = await FW.api('GET', '/api/challenges/mine');
+      FW.$('#challenge-list').innerHTML = challenges.length ? `<div class="list">${challenges.map((c) => `
         <div class="list-row"><div class="em">${esc(c.emoji)}</div>
           <div class="main"><b>${esc(c.title)}</b><span class="small muted">Code <span class="code">${c.code}</span> · ${c.attempts} attempt${c.attempts === 1 ? '' : 's'} · ${c.deadline ? (c.isOpen ? 'closes ' : 'closed ') + new Date(c.deadline).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'no end date'}</span></div>
           <span class="pill ${c.isOpen ? 'ok' : 'off'}">${c.isOpen ? 'Open' : 'Closed'}</span>
@@ -235,82 +235,82 @@
         : empty('🏁', 'No challenges yet', 'Open My quizzes and press 🏁 on a quiz to send it as a challenge.', '<a class="btn sm" href="#quizzes">My quizzes</a>');
     },
     async reports() {
-      const { reports } = await QS.api('GET', '/api/reports');
-      QS.$('#report-list').innerHTML = reports.length ? `<div class="list">${reports.map((r) => `
+      const { reports } = await FW.api('GET', '/api/reports');
+      FW.$('#report-list').innerHTML = reports.length ? `<div class="list">${reports.map((r) => `
         <div class="list-row"><div class="em">${esc(r.emoji)}</div>
-          <a class="main" href="/report.html?id=${r.id}"><b>${esc(r.title)}</b><span class="small muted">${r.kind === 'live' ? 'Live game' : 'Challenge ' + (r.code || '')} · ${QS.when(r.endedAt)} · ${r.players} player${r.players === 1 ? '' : 's'}${r.winner ? ' · 🏆 ' + esc(r.winner) : ''}</span></a>
+          <a class="main" href="/report.html?id=${r.id}"><b>${esc(r.title)}</b><span class="small muted">${r.kind === 'live' ? 'Live game' : 'Challenge ' + (r.code || '')} · ${FW.when(r.endedAt)} · ${r.players} player${r.players === 1 ? '' : 's'}${r.winner ? ' · 🏆 ' + esc(r.winner) : ''}</span></a>
           ${r.accuracy == null ? '' : `<span class="pill ${r.accuracy >= 70 ? 'ok' : r.accuracy >= 40 ? 'warn' : ''}">${r.accuracy}% correct</span>`}
           <a class="btn secondary sm" href="/report.html?id=${r.id}">Open</a>
         </div>`).join('')}</div>`
         : empty('📊', 'No reports yet', 'After you host a game or run a challenge, its results show up here.');
     },
     async hosts() {
-      const { hosts, invites } = await QS.api('GET', '/api/invites');
+      const { hosts, invites } = await FW.api('GET', '/api/invites');
       const link = (c) => location.origin + '/login.html?invite=' + c;
-      QS.$('#inv-list').innerHTML = invites.length ? `<div class="list">${invites.map((i) => `<div class="list-row"><div class="em">✉️</div>
+      FW.$('#inv-list').innerHTML = invites.length ? `<div class="list">${invites.map((i) => `<div class="list-row"><div class="em">✉️</div>
         <div class="main"><b>${esc(i.note || 'Invite link')}</b><span class="small muted" style="word-break:break-all">${esc(link(i.code))}</span></div>
         <button class="btn sm" data-inv-copy="${i.code}">Copy link</button><button class="btn ghost sm" data-inv-del="${i.code}" style="color:var(--danger)">Cancel</button></div>`).join('')}</div>`
         : '<p class="muted">No open invite links.</p>';
-      QS.$('#host-list').innerHTML = hosts.length ? `<div class="list">${hosts.map((h) => `<div class="list-row"><div class="em" style="background:var(--ink);color:#fff;font-size:.85rem;font-weight:800">${esc(QS.initials(h.displayName))}</div>
-        <div class="main"><b>${esc(h.displayName)}</b><span class="small muted">@${esc(h.username)} · joined ${QS.when(h.createdAt)} · ${h.quizzes} quiz${h.quizzes === 1 ? '' : 'zes'}</span></div>
+      FW.$('#host-list').innerHTML = hosts.length ? `<div class="list">${hosts.map((h) => `<div class="list-row"><div class="em" style="background:var(--ink);color:#fff;font-size:.85rem;font-weight:800">${esc(FW.initials(h.displayName))}</div>
+        <div class="main"><b>${esc(h.displayName)}</b><span class="small muted">@${esc(h.username)} · joined ${FW.when(h.createdAt)} · ${h.quizzes} quiz${h.quizzes === 1 ? '' : 'zes'}</span></div>
         <span class="pill ${h.disabled ? 'off' : 'ok'}">${h.disabled ? 'Turned off' : 'Active'}</span>
         <button class="btn ${h.disabled ? 'secondary' : 'ghost'} sm" data-host-toggle="${h.id}" data-off="${h.disabled ? 1 : 0}">${h.disabled ? 'Turn back on' : 'Turn off'}</button></div>`).join('')}</div>`
         : '<p class="muted">No other hosts yet. Make an invite link above.</p>';
     },
     profile() {
-      QS.$('#p-name').value = user.displayName;
-      QS.$('#p-username').textContent = 'Logged in as @' + user.username;
-      QS.avatarPicker(QS.$('#p-avatars'), user.avatar, (a) => { user.avatar = a; });
+      FW.$('#p-name').value = user.displayName;
+      FW.$('#p-username').textContent = 'Logged in as @' + user.username;
+      FW.avatarPicker(FW.$('#p-avatars'), user.avatar, (a) => { user.avatar = a; });
     },
   };
-  if (user.isOwner) QS.$('#hosts-tab').classList.remove('hidden');
-  QS.$('#inv-make').onclick = async () => {
+  if (user.isOwner) FW.$('#hosts-tab').classList.remove('hidden');
+  FW.$('#inv-make').onclick = async () => {
     try {
-      const r = await QS.api('POST', '/api/invites', { note: QS.$('#inv-note').value });
-      QS.$('#inv-note').value = '';
-      await QS.copy(location.origin + '/login.html?invite=' + r.invite.code);
+      const r = await FW.api('POST', '/api/invites', { note: FW.$('#inv-note').value });
+      FW.$('#inv-note').value = '';
+      await FW.copy(location.origin + '/login.html?invite=' + r.invite.code);
       loaders.hosts();
-    } catch (ex) { QS.toast(ex.message, true); }
+    } catch (ex) { FW.toast(ex.message, true); }
   };
-  QS.$('[data-panel="hosts"]').addEventListener('click', async (e) => {
+  FW.$('[data-panel="hosts"]').addEventListener('click', async (e) => {
     const c = e.target.closest('[data-inv-copy]');
-    if (c) QS.copy(location.origin + '/login.html?invite=' + c.dataset.invCopy);
+    if (c) FW.copy(location.origin + '/login.html?invite=' + c.dataset.invCopy);
     const d = e.target.closest('[data-inv-del]');
-    if (d) { await QS.api('DELETE', '/api/invites/' + d.dataset.invDel); loaders.hosts(); }
+    if (d) { await FW.api('DELETE', '/api/invites/' + d.dataset.invDel); loaders.hosts(); }
     const t = e.target.closest('[data-host-toggle]');
     if (t) {
       const off = t.dataset.off === '0';
-      if (off && !(await QS.confirm('Turn off this host?', 'They are logged out and cannot log in until you turn them back on. Their quizzes and reports stay.', 'Turn off', true))) return;
-      try { await QS.api('POST', `/api/hosts/${t.dataset.hostToggle}/access`, { disabled: off }); loaders.hosts(); } catch (ex) { QS.toast(ex.message, true); }
+      if (off && !(await FW.confirm('Turn off this host?', 'They are logged out and cannot log in until you turn them back on. Their quizzes and reports stay.', 'Turn off', true))) return;
+      try { await FW.api('POST', `/api/hosts/${t.dataset.hostToggle}/access`, { disabled: off }); loaders.hosts(); } catch (ex) { FW.toast(ex.message, true); }
     }
   });
 
-  QS.$('#challenge-list').addEventListener('click', async (e) => {
+  FW.$('#challenge-list').addEventListener('click', async (e) => {
     const s = e.target.closest('[data-share]');
-    if (s) QS.shareChallenge(s.dataset.share);
+    if (s) FW.shareChallenge(s.dataset.share);
     const t = e.target.closest('[data-toggle]');
     if (t) {
-      try { await QS.api('POST', `/api/challenges/${t.dataset.toggle}/close`, { reopen: t.dataset.open === '0' }); loaders.challenges(); }
-      catch (ex) { QS.toast(ex.message, true); }
+      try { await FW.api('POST', `/api/challenges/${t.dataset.toggle}/close`, { reopen: t.dataset.open === '0' }); loaders.challenges(); }
+      catch (ex) { FW.toast(ex.message, true); }
     }
   });
 
-  QS.$('#profile-form').addEventListener('submit', async (e) => {
+  FW.$('#profile-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
-      const r = await QS.api('PUT', '/api/me', { displayName: QS.$('#p-name').value, avatar: user.avatar });
-      user = r.user; paintHello(); QS.toast('Profile saved');
-    } catch (ex) { QS.toast(ex.message, true); }
+      const r = await FW.api('PUT', '/api/me', { displayName: FW.$('#p-name').value, avatar: user.avatar });
+      user = r.user; paintHello(); FW.toast('Profile saved');
+    } catch (ex) { FW.toast(ex.message, true); }
   });
-  QS.$('#pw-form').addEventListener('submit', async (e) => {
+  FW.$('#pw-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
-      await QS.api('PUT', '/api/me', { currentPassword: QS.$('#pw-cur').value, newPassword: QS.$('#pw-new').value });
-      QS.$('#pw-cur').value = ''; QS.$('#pw-new').value = '';
-      QS.toast('Password changed');
-    } catch (ex) { QS.toast(ex.message, true); }
+      await FW.api('PUT', '/api/me', { currentPassword: FW.$('#pw-cur').value, newPassword: FW.$('#pw-new').value });
+      FW.$('#pw-cur').value = ''; FW.$('#pw-new').value = '';
+      FW.toast('Password changed');
+    } catch (ex) { FW.toast(ex.message, true); }
   });
-  QS.$('#logout').onclick = async () => { await QS.api('POST', '/api/auth/logout'); location.href = '/'; };
+  FW.$('#logout').onclick = async () => { await FW.api('POST', '/api/auth/logout'); location.href = '/'; };
 
   show(location.hash.slice(1) || 'overview');
 })();

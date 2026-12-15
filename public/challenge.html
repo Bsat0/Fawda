@@ -26,19 +26,19 @@
 <script src="/js/common.js"></script>
 <script>
 (async function () {
-  const esc = QS.esc;
-  QS.$('#logo').innerHTML = QS.logoHtml;
-  const screen = QS.$('#screen');
-  const code = (QS.param('code') || '').toUpperCase();
-  const practiceId = QS.param('practice');
-  const { user } = await QS.me();
-  const paintMute = () => { QS.$('#mute').textContent = QS.muted ? '🔇' : '🔊'; };
-  QS.$('#mute').onclick = () => { QS.setMuted(!QS.muted); paintMute(); };
+  const esc = FW.esc;
+  FW.$('#logo').innerHTML = FW.logoHtml;
+  const screen = FW.$('#screen');
+  const code = (FW.param('code') || '').toUpperCase();
+  const practiceId = FW.param('practice');
+  const { user } = await FW.me();
+  const paintMute = () => { FW.$('#mute').textContent = FW.muted ? '🔇' : '🔊'; };
+  FW.$('#mute').onclick = () => { FW.setMuted(!FW.muted); paintMute(); };
   paintMute();
 
   let attempt = null, cur = null, timerT = null, started = 0, answered = false, nextT = null;
   const ord = (n) => n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : (n % 10 < 4 ? n % 10 : 0)] || 'th');
-  const board = (lb) => lb.length ? `<div class="stack board">${lb.slice(0, 10).map((p) => `<div class="leader"><span class="rk">${p.rank}</span>${QS.badge(p.avatar, p.color, 32)}<span class="nm">${esc(p.name)}</span><span>${QS.num(p.score)}</span></div>`).join('')}</div>` : '<p class="muted">No one has played yet. Be the first!</p>';
+  const board = (lb) => lb.length ? `<div class="stack board">${lb.slice(0, 10).map((p) => `<div class="leader"><span class="rk">${p.rank}</span>${FW.badge(p.avatar, p.color, 32)}<span class="nm">${esc(p.name)}</span><span>${FW.num(p.score)}</span></div>`).join('')}</div>` : '<p class="muted">No one has played yet. Be the first!</p>';
 
   function fail(msg) {
     screen.innerHTML = `<div class="centered"><div class="panel center"><div class="bigav">🤔</div><h2>${esc(msg)}</h2><a class="btn" href="/play.html">Enter another code</a></div></div>`;
@@ -49,7 +49,7 @@
     let title, emoji, desc, meta, lb = [];
     if (code) {
       let r;
-      try { r = await QS.api('GET', '/api/challenges/' + code); } catch (e) { return fail(e.message); }
+      try { r = await FW.api('GET', '/api/challenges/' + code); } catch (e) { return fail(e.message); }
       const c = r.challenge;
       title = c.title; emoji = c.emoji; desc = c.description; lb = r.leaderboard;
       if (!c.isOpen) {
@@ -59,59 +59,59 @@
       meta = `${c.questionCount} questions · set by ${esc(c.host)}${c.deadline ? ' · closes ' + new Date(c.deadline).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : ''}`;
     } else if (practiceId) {
       let r;
-      try { r = await QS.api('GET', '/api/quizzes/' + practiceId); } catch (e) { return fail(e.message); }
+      try { r = await FW.api('GET', '/api/quizzes/' + practiceId); } catch (e) { return fail(e.message); }
       title = r.quiz.title; emoji = r.quiz.emoji; desc = r.quiz.description;
       meta = `${r.quiz.questionCount} questions · solo practice`;
     } else return fail('No challenge code given.');
 
     document.title = title + ' — Fawda';
-    const me = { avatar: QS.myCharacter() }; me.color = QS.charColor(me.avatar);
+    const me = { avatar: FW.myCharacter() }; me.color = FW.charColor(me.avatar);
     screen.innerHTML = `<div class="centered"><form class="panel" id="f">
       <div class="center"><div class="bigav">${esc(emoji)}</div><h2 style="margin:8px 0 4px">${esc(title)}</h2><p class="muted small">${meta}</p>${desc ? `<p>${esc(desc)}</p>` : ''}</div>
       <div id="err" class="error-box hidden"></div>
-      ${code ? `<label class="field">Your name <span class="hint">So your result shows on the leaderboard</span><input class="input" id="name" maxlength="20" value="${esc(localStorage.getItem('qs_nick') || '')}" required></label>
+      ${code ? `<label class="field">Your name <span class="hint">So your result shows on the leaderboard</span><input class="input" id="name" maxlength="20" value="${esc(localStorage.getItem('fw_nick') || '')}" required></label>
         <div class="field center" style="margin-bottom:6px">Create your character</div><div id="avs"></div>` : ''}
       <button class="btn block lg spark" style="margin-top:16px">Start</button>
       ${code ? `<h3 style="margin-top:22px">Leaderboard</h3>${board(lb)}` : ''}
     </form></div>`;
-    if (code) QS.characterPicker(QS.$('#avs'), me);
-    QS.$('#f').onsubmit = async (e) => {
+    if (code) FW.characterPicker(FW.$('#avs'), me);
+    FW.$('#f').onsubmit = async (e) => {
       e.preventDefault();
-      const name = code ? QS.$('#name').value.trim() : '';
-      if (code && !name) { QS.$('#err').textContent = 'Type your name first.'; QS.$('#err').classList.remove('hidden'); return; }
+      const name = code ? FW.$('#name').value.trim() : '';
+      if (code && !name) { FW.$('#err').textContent = 'Type your name first.'; FW.$('#err').classList.remove('hidden'); return; }
       try {
-        if (name) { localStorage.setItem('qs_nick', name); localStorage.setItem('qs_avatar', me.avatar); localStorage.setItem('qs_color', me.color); }
-        attempt = await QS.api('POST', '/api/solo/start', code ? { code, name, avatar: me.avatar, color: me.color } : { quizId: practiceId, avatar: me.avatar, color: me.color });
+        if (name) { localStorage.setItem('fw_nick', name); localStorage.setItem('fw_avatar', me.avatar); localStorage.setItem('fw_color', me.color); }
+        attempt = await FW.api('POST', '/api/solo/start', code ? { code, name, avatar: me.avatar, color: me.color } : { quizId: practiceId, avatar: me.avatar, color: me.color });
         next();
-      } catch (ex) { QS.$('#err').textContent = ex.message; QS.$('#err').classList.remove('hidden'); }
+      } catch (ex) { FW.$('#err').textContent = ex.message; FW.$('#err').classList.remove('hidden'); }
     };
   }
 
   /* ---------- questions ---------- */
   async function next() {
     clearTimeout(nextT);
-    try { cur = await QS.api('POST', `/api/solo/${attempt.attemptId}/next`); } catch (e) { return fail(e.message); }
+    try { cur = await FW.api('POST', `/api/solo/${attempt.attemptId}/next`); } catch (e) { return fail(e.message); }
     answered = false;
     started = Date.now() - (cur.elapsed || 0);
     const q = cur.question;
-    const ti = QS.$('#top-info'); ti.classList.remove('hidden'); ti.textContent = `${cur.qIndex + 1} / ${cur.total} · ${QS.num(cur.score)} pts`;
+    const ti = FW.$('#top-info'); ti.classList.remove('hidden'); ti.textContent = `${cur.qIndex + 1} / ${cur.total} · ${FW.num(cur.score)} pts`;
     const input = q.type === 'type'
       ? `<form id="tf" class="stack"><input class="input typed-input" id="typed" maxlength="80" placeholder="Type your answer" aria-label="Your answer" autocomplete="off"><button class="btn block lg">Send ➜</button></form>`
-      : `<div class="answers ${q.options.length === 2 ? '' : ''}" id="tiles">${q.options.map((o, i) => QS.tile(i, o)).join('')}</div>`;
+      : `<div class="answers ${q.options.length === 2 ? '' : ''}" id="tiles">${q.options.map((o, i) => FW.tile(i, o)).join('')}</div>`;
     screen.innerHTML = `
       <div class="row"><div class="progress" style="flex:1"><i id="tbar"></i></div><b id="tnum" style="min-width:2ch;text-align:right">${q.time}</b></div>
       <div class="pq">${esc(q.text)}${q.points === 2 ? '<div class="pill warn" style="margin-top:8px">⭐ Double points</div>' : ''}</div>
       ${q.image ? `<img class="q-image" src="${esc(q.image)}" alt="">` : ''}
       ${input}`;
-    if (q.type === 'type') { const i = QS.$('#typed'); i.focus(); QS.$('#tf').onsubmit = (e) => { e.preventDefault(); if (i.value.trim()) answer(i.value.trim()); }; }
-    else QS.$('#tiles').onclick = (e) => { const b = e.target.closest('.ans'); if (b) { b.classList.add('picked'); answer(Number(b.dataset.i)); } };
+    if (q.type === 'type') { const i = FW.$('#typed'); i.focus(); FW.$('#tf').onsubmit = (e) => { e.preventDefault(); if (i.value.trim()) answer(i.value.trim()); }; }
+    else FW.$('#tiles').onclick = (e) => { const b = e.target.closest('.ans'); if (b) { b.classList.add('picked'); answer(Number(b.dataset.i)); } };
     let lastSec = null;
     clearInterval(timerT);
     timerT = setInterval(() => {
       const r = Math.max(0, q.time - (Date.now() - started) / 1000);
-      QS.$('#tbar').style.width = (r / q.time) * 100 + '%';
-      QS.$('#tnum').textContent = Math.ceil(r);
-      const s = Math.ceil(r); if (s <= 3 && s > 0 && s !== lastSec) { lastSec = s; QS.sfx.tick(); }
+      FW.$('#tbar').style.width = (r / q.time) * 100 + '%';
+      FW.$('#tnum').textContent = Math.ceil(r);
+      const s = Math.ceil(r); if (s <= 3 && s > 0 && s !== lastSec) { lastSec = s; FW.sfx.tick(); }
       if (r <= 0) answer(null);
     }, 100);
   }
@@ -121,42 +121,42 @@
     answered = true;
     clearInterval(timerT);
     let r;
-    try { r = await QS.api('POST', `/api/solo/${attempt.attemptId}/answer`, { choice }); } catch (e) { return fail(e.message); }
+    try { r = await FW.api('POST', `/api/solo/${attempt.attemptId}/answer`, { choice }); } catch (e) { return fail(e.message); }
     const q = r.reveal;
     let cls, icon, title, sub = '';
     if (q.type === 'poll') { cls = 'neutral'; icon = '📊'; title = 'Thanks for your answer!'; }
     else if (r.correct) {
-      cls = 'good'; icon = '✓'; title = 'Correct!'; QS.sfx.good();
-      sub = `<p style="font-size:1.4rem;font-weight:900;margin:0">+${QS.num(r.points + r.bonus)}</p>${r.bonus ? `<p style="margin:4px 0 0">🔥 Streak ${r.streak} · +${r.bonus} bonus</p>` : ''}`;
+      cls = 'good'; icon = '✓'; title = 'Correct!'; FW.sfx.good();
+      sub = `<p style="font-size:1.4rem;font-weight:900;margin:0">+${FW.num(r.points + r.bonus)}</p>${r.bonus ? `<p style="margin:4px 0 0">🔥 Streak ${r.streak} · +${r.bonus} bonus</p>` : ''}`;
     } else {
-      cls = 'bad'; icon = choice === null ? '⏰' : '✗'; title = choice === null ? "Time's up" : 'Not quite'; QS.sfx.bad();
+      cls = 'bad'; icon = choice === null ? '⏰' : '✗'; title = choice === null ? "Time's up" : 'Not quite'; FW.sfx.bad();
       const right = q.type === 'type' ? q.answers.join(' / ') : (q.correct || []).map((c) => q.options[c]).join(' / ');
       sub = `<p style="margin:0">The answer was <b>${esc(right)}</b></p>`;
     }
     screen.innerHTML = `<div class="centered"><div style="width:100%">
-      <div class="big-result ${cls}"><div class="icon">${icon}</div><h2>${title}</h2>${sub}<p style="margin:12px 0 0;font-weight:800">Score: ${QS.num(r.score)}</p></div>
+      <div class="big-result ${cls}"><div class="icon">${icon}</div><h2>${title}</h2>${sub}<p style="margin:12px 0 0;font-weight:800">Score: ${FW.num(r.score)}</p></div>
       <button class="btn lg" id="go" style="margin-top:18px">${r.last ? 'See my result 🏁' : 'Next question ➜'}</button>
     </div></div>`;
-    QS.$('#go').focus();
-    QS.$('#go').onclick = () => (r.last ? finish(r.final) : next());
-    if (!r.last) nextT = setTimeout(() => { if (QS.$('#go')) next(); }, 5000);
+    FW.$('#go').focus();
+    FW.$('#go').onclick = () => (r.last ? finish(r.final) : next());
+    if (!r.last) nextT = setTimeout(() => { if (FW.$('#go')) next(); }, 5000);
   }
 
   async function finish(f) {
     clearTimeout(nextT);
-    QS.$('#top-info').classList.add('hidden');
+    FW.$('#top-info').classList.add('hidden');
     let lb = [];
-    if (code) { try { lb = (await QS.api('GET', '/api/challenges/' + code)).leaderboard; } catch (e) { /* */ } }
+    if (code) { try { lb = (await FW.api('GET', '/api/challenges/' + code)).leaderboard; } catch (e) { /* */ } }
     const pct = f.gradable ? Math.round((f.correct / f.gradable) * 100) : 0;
     const icon = f.rank === 1 ? '🥇' : pct >= 80 ? '🌟' : pct >= 50 ? '👍' : '💪';
     screen.innerHTML = `<div class="centered"><div class="panel">
-      <div class="center"><div class="bigav">${icon}</div><h2 style="margin:8px 0">${QS.num(f.score)} points</h2>
+      <div class="center"><div class="bigav">${icon}</div><h2 style="margin:8px 0">${FW.num(f.score)} points</h2>
       <p style="font-weight:800">${f.correct} of ${f.gradable} correct (${pct}%)${f.rank ? ` · ${ord(f.rank)} of ${f.players}` : ''}</p></div>
       ${code ? `<h3>Leaderboard</h3>${board(lb)}` : ''}
       <div class="row" style="justify-content:center;margin-top:18px">
         <a class="btn" href="${location.pathname + location.search}">Play again</a>
       </div></div></div>`;
-    if (pct >= 80 || f.rank === 1) { QS.sfx.win(); QS.confetti(); }
+    if (pct >= 80 || f.rank === 1) { FW.sfx.win(); FW.confetti(); }
   }
 
   intro();
