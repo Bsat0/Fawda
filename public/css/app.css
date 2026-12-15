@@ -577,22 +577,24 @@ body.pg-sending [data-t]:not(.chosen) { opacity: .55; }
 .pg-final-row.me { box-shadow: 0 0 0 2px #fff; }
 
 /* ===== Loading signs: only when something is slow (350 ms+) ===== */
-#qs-loadbar { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 200; pointer-events: none; opacity: 0; transition: opacity .2s; overflow: hidden; }
-#qs-loadbar::before { content: ''; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, var(--g-acc, var(--spark, #ffd23f)), transparent); animation: qs-load 1s ease-in-out infinite; }
-.qs-busy #qs-loadbar { opacity: 1; }
-@keyframes qs-load { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+#fw-loadbar { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 200; pointer-events: none; opacity: 0; transition: opacity .2s; overflow: hidden; }
+#fw-loadbar::before { content: ''; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, var(--g-acc, var(--spark, #ffd23f)), transparent); animation: fw-load 1s ease-in-out infinite; }
+.fw-busy #fw-loadbar { opacity: 1; }
+@keyframes fw-load { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
 /* the answer you tapped gets a small spinner if the server is slow to confirm it */
 body.pg-sending [data-t].chosen { position: relative; }
-body.pg-sending [data-t].chosen::after { content: ''; position: absolute; top: 8px; right: 8px; width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,.35); border-top-color: #fff; opacity: 0; animation: qs-spin .7s linear infinite, qs-show .2s .35s forwards; }
-@keyframes qs-spin { to { transform: rotate(360deg); } }
-@keyframes qs-show { to { opacity: 1; } }
-#qs-offline { position: fixed; top: 10px; left: 50%; z-index: 200; transform: translate(-50%, -80px); padding: 7px 16px; border-radius: 999px; background: #1d2433; color: #fff; font-weight: 700; font-size: .9rem; box-shadow: 0 8px 24px rgba(0,0,0,.35); transition: transform .3s cubic-bezier(.2,1.3,.4,1); pointer-events: none; }
-#qs-offline::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #ffb020; animation: pg-beat 1s ease-in-out infinite; }
-.qs-offline #qs-offline { transform: translate(-50%, 0); }
-@media (prefers-reduced-motion: reduce) { #qs-loadbar::before { animation-duration: 2.5s; } }
+body.pg-sending [data-t].chosen::after { content: ''; position: absolute; top: 8px; right: 8px; width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,.35); border-top-color: #fff; opacity: 0; animation: fw-spin .7s linear infinite, fw-show .2s .35s forwards; }
+@keyframes fw-spin { to { transform: rotate(360deg); } }
+@keyframes fw-show { to { opacity: 1; } }
+#fw-offline { position: fixed; top: 10px; left: 50%; z-index: 200; transform: translate(-50%, -80px); padding: 7px 16px; border-radius: 999px; background: #1d2433; color: #fff; font-weight: 700; font-size: .9rem; box-shadow: 0 8px 24px rgba(0,0,0,.35); transition: transform .3s cubic-bezier(.2,1.3,.4,1); pointer-events: none; }
+#fw-offline::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #ffb020; animation: pg-beat 1s ease-in-out infinite; }
+.fw-offline #fw-offline { transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { #fw-loadbar::before { animation-duration: 2.5s; } }
 
 /* ===== Fawda logo ===== */
 .logo .mark { transform: rotate(-8deg); transition: transform .3s cubic-bezier(.2,1.6,.4,1); }
 .logo:hover .mark, .logo:focus-visible .mark { transform: rotate(14deg) scale(1.08); }
 .logo .ar { font-size: .72em; font-weight: 700; opacity: .7; margin-left: -2px; font-family: system-ui, "Geeza Pro", "Noto Sans Arabic", sans-serif; }
 @media (prefers-reduced-motion: reduce) { .logo .mark { transition: none; } }
+#fw-offline { visibility: hidden; }
+.fw-offline #fw-offline { visibility: visible; }
