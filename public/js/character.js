@@ -209,5 +209,5 @@
     return C.encode(o);
   };
 
-  window.QSChar = C;
+  window.FWChar = C; window.QSChar = C;
 })();

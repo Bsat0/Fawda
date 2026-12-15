@@ -1,5 +1,5 @@
 /* Tiny QR code generator (byte mode, error correction level M, versions 1–10).
- * Enough for a join link. Usage: QS_QR.svg('https://…', { dark: '#000', light: '#fff' }) */
+ * Enough for a join link. Usage: FW_QR.svg('https://…', { dark: '#000', light: '#fff' }) */
 (function () {
   const TOTAL = [26, 44, 70, 100, 134, 172, 196, 242, 292, 346];
   const EC_LEN = [10, 16, 26, 18, 24, 16, 18, 22, 22, 26];
@@ -164,5 +164,5 @@
       + `<rect width="${full}" height="${full}" fill="${opts.light || '#fff'}"/><path d="${path}" fill="${opts.dark || '#000'}"/></svg>`;
   }
 
-  window.QS_QR = { encode, svg };
+  window.FW_QR = window.QS_QR = { encode, svg };
 })();

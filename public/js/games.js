@@ -126,5 +126,5 @@
     el.classList.add('pg-themed');
   }
 
-  window.QS_GAMES = { G, ORDER, GROUPS, vars, varStyle, background, emblem, wordmark, apply };
+  window.FW_GAMES = window.QS_GAMES = { G, ORDER, GROUPS, vars, varStyle, background, emblem, wordmark, apply };
 })();
