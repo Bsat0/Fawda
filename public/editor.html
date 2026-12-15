@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Quiz editor — QuizSpark</title>
+<title>Quiz editor — Fawda</title>
 <link rel="icon" href="/favicon.svg">
 <link rel="stylesheet" href="/css/app.css">
 <style>
@@ -297,7 +297,7 @@
   });
 
   /* ---------- quiz settings ---------- */
-  function paintTitle() { QS.$('#title-btn').textContent = quiz.emoji + ' ' + quiz.title; document.title = quiz.title + ' — QuizSpark editor'; }
+  function paintTitle() { QS.$('#title-btn').textContent = quiz.emoji + ' ' + quiz.title; document.title = quiz.title + ' — Fawda editor'; }
   function openSettings(first) {
     QS.modal(`<h2>${first ? 'Name your quiz' : 'Quiz settings'}</h2>
       <label class="field">Title<input class="input" id="s-title" maxlength="120" value="${esc(quiz.title === 'Untitled quiz' && first ? '' : quiz.title)}" placeholder="e.g. Knots and Lashings"></label>

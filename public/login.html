@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Log in — QuizSpark</title>
+<title>Log in — Fawda</title>
 <link rel="icon" href="/favicon.svg">
 <link rel="stylesheet" href="/css/app.css">
 <style>
@@ -65,14 +65,14 @@
     QS.$('#heading').textContent = m === 'login' ? 'Host login' : setupNeeded ? 'Set up your owner account' : 'Create your host account';
     QS.$('#subhead').textContent = m === 'login'
       ? (invite && !inviteOk ? 'That invite link was already used or turned off. Ask the owner for a new one.' : 'Only hosts log in here. Hosts get an invite link from the owner.')
-      : setupNeeded ? 'You are the first one here, so you become the owner. You can invite other hosts later.' : 'You were invited to host games on QuizSpark.';
+      : setupNeeded ? 'You are the first one here, so you become the owner. You can invite other hosts later.' : 'You were invited to host games on Fawda.';
     QS.$('#reg-only').classList.toggle('hidden', m !== 'register');
     
     QS.$('#pw-hint').classList.toggle('hidden', m !== 'register');
     QS.$('#password').autocomplete = m === 'register' ? 'new-password' : 'current-password';
     QS.$('#submit').textContent = m === 'register' ? 'Create my account' : 'Log in';
     QS.$('#err').classList.add('hidden');
-    document.title = (m === 'register' ? 'Create account' : 'Log in') + ' — QuizSpark';
+    document.title = (m === 'register' ? 'Create account' : 'Log in') + ' — Fawda';
   }
   setMode(mode);
 

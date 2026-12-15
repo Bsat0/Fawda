@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0e1828">
-<title>Challenge — QuizSpark</title>
+<title>Challenge — Fawda</title>
 <link rel="icon" href="/favicon.svg">
 <link rel="stylesheet" href="/css/app.css">
 <style>
@@ -64,7 +64,7 @@
       meta = `${r.quiz.questionCount} questions · solo practice`;
     } else return fail('No challenge code given.');
 
-    document.title = title + ' — QuizSpark';
+    document.title = title + ' — Fawda';
     const me = { avatar: QS.myCharacter() }; me.color = QS.charColor(me.avatar);
     screen.innerHTML = `<div class="centered"><form class="panel" id="f">
       <div class="center"><div class="bigav">${esc(emoji)}</div><h2 style="margin:8px 0 4px">${esc(title)}</h2><p class="muted small">${meta}</p>${desc ? `<p>${esc(desc)}</p>` : ''}</div>
