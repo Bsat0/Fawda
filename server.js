@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Run QuizSpark on your own computer: `node server.js`, then open http://localhost:4210
+ * Run Fawda on your own computer: `node server.js`, then open http://localhost:4210
  * Online, Vercel serves the public/ folder itself and runs api/index.js for /api/... calls.
  * Both use the same code in lib/app.js.
  */
@@ -35,4 +35,4 @@ http.createServer((req, res) => {
   if (pathname.startsWith('/api/')) return handleApi(req, res);
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
   serveStatic(req, res, pathname);
-}).listen(PORT, () => console.log(`QuizSpark is running at http://localhost:${PORT}`));
+}).listen(PORT, () => console.log(`Fawda is running at http://localhost:${PORT}`));

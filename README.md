@@ -1,4 +1,4 @@
-# QuizSpark
+# Fawda
 
 Live quiz games for scouts, classrooms and friends. The host shows a PIN and a QR code on a big screen, and players join on their phones. Players need no app and no account: they pick a nickname and a character, then play.
 
@@ -20,7 +20,7 @@ No packages to install. The database table is created on its own.
 ## Run it on this Mac
 
 ```bash
-node ~/QuizSpark/server.js
+node ~/Fawda/server.js
 ```
 
 Then open http://localhost:4210. On your own computer, data is saved in `data/kv.json`. If `DATABASE_URL` is set, the Neon database is used instead.
