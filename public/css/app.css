@@ -553,3 +553,40 @@ body.pg-sending [data-t]:not(.chosen) { opacity: .55; }
   body.host-screen .pg-p .tick { width: 22px; height: 22px; font-size: .8rem; right: 4px; }
   body.host-screen .pg-clock.pg-float { top: auto; bottom: calc(100px + env(safe-area-inset-bottom)); right: 12px; font-size: 1.8rem; padding: 6px 14px; }
 }
+
+/* ===== Full leaderboard on phones ===== */
+.pg-lb-phone .pg-lb-card { width: min(440px, 94vw); }
+.pg-lb-phone .pg-lb-card h2 { font-size: 2.1rem; margin: 0 0 4px; }
+.pg-lb-phone .pg-lb-row { gap: 8px; padding: 0 10px; font-size: calc(var(--rh) * .33); }
+.pg-lb-phone .pg-lb-row .rk { width: 2.4em; }
+.pg-lb-sub { margin: 0 0 14px; font-weight: 700; opacity: .85; }
+.pg-lb-row.me { background: rgba(255,255,255,.22); box-shadow: 0 0 0 2px #fff; }
+.pg-lb-row.me.lead { box-shadow: 0 0 0 2px var(--g-acc, #ffd23f), 0 0 0 4px #fff; }
+.pg-lb-me { margin: 16px 0 0; font-size: 1.15rem; opacity: 0; transform: translateY(8px); transition: opacity .4s, transform .4s; }
+.pg-lb.done .pg-lb-me { opacity: 1; transform: none; }
+
+/* ===== Final leaderboard on phones ===== */
+.pg-final { margin-top: 18px; display: flex; flex-direction: column; gap: 6px; animation: pg-lb-in .5s .3s both; }
+.pg-final h3 { margin: 0 0 6px; text-align: center; }
+.pg-final-row { display: flex; align-items: center; gap: 10px; padding: 4px 12px; border-radius: 12px; background: rgba(255,255,255,.09); font-weight: 800; }
+.pg-final-row .rk { width: 2.6em; opacity: .85; }
+.pg-final-row .av { display: grid; place-items: center; height: 44px; overflow: hidden; }
+.pg-final-row .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-final-row.lead { background: color-mix(in srgb, var(--g-acc, #ffd23f) 32%, transparent); }
+.pg-final-row.lead .rk::after { content: ' 👑'; }
+.pg-final-row.me { box-shadow: 0 0 0 2px #fff; }
+
+/* ===== Loading signs: only when something is slow (350 ms+) ===== */
+#qs-loadbar { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 200; pointer-events: none; opacity: 0; transition: opacity .2s; overflow: hidden; }
+#qs-loadbar::before { content: ''; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, var(--g-acc, var(--spark, #ffd23f)), transparent); animation: qs-load 1s ease-in-out infinite; }
+.qs-busy #qs-loadbar { opacity: 1; }
+@keyframes qs-load { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+/* the answer you tapped gets a small spinner if the server is slow to confirm it */
+body.pg-sending [data-t].chosen { position: relative; }
+body.pg-sending [data-t].chosen::after { content: ''; position: absolute; top: 8px; right: 8px; width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,.35); border-top-color: #fff; opacity: 0; animation: qs-spin .7s linear infinite, qs-show .2s .35s forwards; }
+@keyframes qs-spin { to { transform: rotate(360deg); } }
+@keyframes qs-show { to { opacity: 1; } }
+#qs-offline { position: fixed; top: 10px; left: 50%; z-index: 200; transform: translate(-50%, -80px); padding: 7px 16px; border-radius: 999px; background: #1d2433; color: #fff; font-weight: 700; font-size: .9rem; box-shadow: 0 8px 24px rgba(0,0,0,.35); transition: transform .3s cubic-bezier(.2,1.3,.4,1); pointer-events: none; }
+#qs-offline::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #ffb020; animation: pg-beat 1s ease-in-out infinite; }
+.qs-offline #qs-offline { transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { #qs-loadbar::before { animation-duration: 2.5s; } }
