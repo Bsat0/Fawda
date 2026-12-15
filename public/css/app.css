@@ -532,3 +532,24 @@ body.pg-sending [data-t]:not(.chosen) { opacity: .55; }
   .pg-lb, .pg-lb.out, .pg-rank, .pg-rank.out, .pg-rank.rise.go, .pg-timer.low b { animation-duration: .01s; }
   .pg-lb-row, .pg-rank .pl span { transition-duration: .01s; }
 }
+
+/* ===== Big screen opened on a phone ===== */
+#top-info { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+#top-info svg { flex: none; }
+@media (max-width: 640px) {
+  .game-top { flex-wrap: wrap; gap: 8px; padding: 10px 12px; }
+  .game-top .spacer { display: none; }
+  .game-top #logo { margin-right: auto; }
+  .game-top .btn.sm { padding: 6px 11px; font-size: .82rem; }
+  .game-top #top-info { order: 5; flex: 1 1 100%; justify-content: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: .85rem; padding: 5px 12px; border-radius: 999px; }
+  body { overflow-x: clip; }
+  /* room for Safari's bottom toolbar, so the host's buttons are never under it */
+  body.host-screen { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+  body.host-screen .pg-p { min-width: 84px; }
+  body.host-screen .controls { justify-content: center; flex-wrap: wrap; }
+  body.host-screen .pg-lb-card h2 { font-size: 2rem; }
+  body.host-screen .pg-lb-row { gap: 8px; padding: 0 10px; }
+  body.host-screen .pg-p .char-full { --cs: 68px !important; }
+  body.host-screen .pg-p .tick { width: 22px; height: 22px; font-size: .8rem; right: 4px; }
+  body.host-screen .pg-clock.pg-float { top: auto; bottom: calc(100px + env(safe-area-inset-bottom)); right: 12px; font-size: 1.8rem; padding: 6px 14px; }
+}
