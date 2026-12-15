@@ -164,5 +164,5 @@
       + `<rect width="${full}" height="${full}" fill="${opts.light || '#fff'}"/><path d="${path}" fill="${opts.dark || '#000'}"/></svg>`;
   }
 
-  window.FW_QR = window.QS_QR = { encode, svg };
+  window.FW_QR = { encode, svg };
 })();

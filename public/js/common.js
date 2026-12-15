@@ -6,7 +6,7 @@
     try {
       for (let i = st.length - 1; i >= 0; i--) {
         const k = st.key(i);
-        if (k && k.indexOf('qs_') === 0) { const nk = 'fw_' + k.slice(3); if (st.getItem(nk) === null) st.setItem(nk, st.getItem(k)); }
+        if (k && k.indexOf('qs_') === 0) { const nk = 'fw_' + k.slice(3); if (st.getItem(nk) === null) st.setItem(nk, st.getItem(k)); st.removeItem(k); }
       }
     } catch (e) { /* storage blocked: nothing to move */ }
   });
@@ -386,5 +386,5 @@
   };
   if (document.body) addChrome(); else document.addEventListener('DOMContentLoaded', addChrome);
 
-  window.FW = FW; window.QS = FW;
+  window.FW = FW;
 })();
