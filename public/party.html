@@ -154,8 +154,11 @@
       clock('#clock');
     }
     if (fresh) standings();
+    // the last round: the next button leads to the final results
+    if (ROUND_END.includes(v.phase) && v.limit && v.round >= v.limit && QS.$('#go')) QS.$('#go').textContent = 'See final results';
     autoWhenDone();
   }
+  const ROUND_END = ['likely-reveal', 'wyr-reveal', 'bluff-reveal', 'num-reveal', 'odd-end', 'tt-end', 'char-end', 'draw-end'];
 
   /* ---------- leaderboard after each round ---------- */
   const LB_FINAL = ['tt-end', 'char-end', 'draw-end'];
@@ -164,7 +167,7 @@
   /** Competition ranks (ties share a place) for a list sorted high to low. */
   const ranksOf = (list, val) => { const out = {}; list.forEach((p, i) => { out[p.id] = i && val(p) === val(list[i - 1]) ? out[list[i - 1].id] : i + 1; }); return out; };
   function standings() {
-    if (!v.gain || LB_FINAL.includes(v.phase) || (v.players || []).length < 2) return;
+    if (!(v.gain || ['likely-reveal', 'wyr-reveal', 'bluff-reveal', 'num-reveal', 'odd-end', 'tt-reveal', 'char-reveal', 'draw-reveal', 'maf-end'].includes(v.phase)) || LB_FINAL.includes(v.phase) || (v.players || []).length < 2) return;
     later(LB_DELAY[v.phase] || 4600, showStandings);
   }
   function lbRow(p, i, rh, rank, gain, start) {
@@ -249,6 +252,9 @@
         <div class="pg-chips" role="group" aria-label="Game">${Object.entries(GAMES).map(([k, x]) => `<button type="button" data-game="${k}" class="${k === v.game ? 'on' : ''}" aria-pressed="${k === v.game}">${x.name}</button>`).join('')}</div>
         <div class="settings">
           ${v.game === 'odd' ? `<label>Words <select class="input" id="cat"><option value="">Mixed</option>${cats.map((c) => `<option ${c === v.settings.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>` : v.game === 'mafia' ? `<label><input type="checkbox" id="reveal" ${v.settings.revealRoles ? 'checked' : ''}> Show roles when players are out</label>` : ''}
+          ${v.game === 'mafia' ? '' : ['truths', 'charades', 'draw'].includes(v.game)
+            ? `<label>Rounds <select class="input" id="turns">${[1, 2, 3, 4].map((n) => `<option value="${n}" ${n === (v.settings.turns || 1) ? 'selected' : ''}>${n} (everyone gets ${n === 1 ? 'a turn' : n + ' turns'})</option>`).join('')}</select></label>`
+            : `<label>Rounds <select class="input" id="rounds">${[3, 5, 10, 15, 20, 30].map((n) => `<option value="${n}" ${n === (v.settings.rounds || 10) ? 'selected' : ''}>${n} rounds</option>`).join('')}</select></label>`}
           ${['odd', 'faker', 'mafia'].includes(v.game) ? `<label>Talk time <select class="input" id="talk">${[60, 120, 180, 240, 300].map((s) => `<option value="${s}" ${s === v.settings.talkSecs ? 'selected' : ''}>${s / 60} min</option>`).join('')}</select></label>` : ''}
         </div>
       </div>
@@ -269,6 +275,8 @@
     if (QS.$('#cat')) QS.$('#cat').onchange = (e) => act('settings', { category: e.target.value });
     if (QS.$('#reveal')) QS.$('#reveal').onchange = (e) => act('settings', { revealRoles: e.target.checked });
     if (QS.$('#talk')) QS.$('#talk').onchange = (e) => act('settings', { talkSecs: Number(e.target.value) });
+    if (QS.$('#rounds')) QS.$('#rounds').onchange = (e) => act('settings', { rounds: Number(e.target.value) });
+    if (QS.$('#turns')) QS.$('#turns').onchange = (e) => act('settings', { turns: Number(e.target.value) });
     QS.$('#lock').onclick = () => act('lock', { locked: !v.locked });
     if (QS.$('#reset')) QS.$('#reset').onclick = () => act('resetScores');
     QS.$('#start').onclick = () => { QS.sfx.go(); act('start'); };
@@ -287,7 +295,7 @@
     const first = byId(v.odd.firstAsker);
     if (v.game === 'faker') {
       screen.innerHTML = `<div class="stage"><div class="grow">
-        <div><p class="center chip" style="display:table;margin:0 auto 12px">Round ${v.round} · Faker</p>
+        <div><p class="center chip" style="display:table;margin:0 auto 12px">Round ${v.round}${v.limit ? ' of ' + v.limit : ''} · Faker</p>
         <h1 class="pg-title">Read your task in secret</h1>
         <p class="pg-sub">Everyone has the same task, except the faker, who has to blend in. When everyone has read it, count down and all do it at the same moment. Then talk: who was faking?</p></div>
         <div class="center" id="cd"><button class="btn lg spark" id="count">Count down 3, 2, 1</button></div>
@@ -307,7 +315,7 @@
       return;
     }
     screen.innerHTML = `<div class="stage"><div class="grow">
-      <div><p class="center chip" style="display:table;margin:0 auto 12px">Round ${v.round} · ${esc(v.odd.category)}</p>
+      <div><p class="center chip" style="display:table;margin:0 auto 12px">Round ${v.round}${v.limit ? ' of ' + v.limit : ''} · ${esc(v.odd.category)}</p>
       <h1 class="pg-title">Check your phone and keep it secret</h1>
       <p class="pg-sub">Everyone has the same word, except one player who doesn't know it. Ask each other questions about the word without saying it.</p></div>
       ${first ? `<div class="center">${person(first, { size: 130, mode: 'wave', noName: true })}<p style="font-weight:800;font-size:1.3rem;margin:6px 0 0">${esc(first.name)} asks first</p><p style="opacity:.75;margin:2px 0 0">Ask anyone a question, then they ask someone else.</p></div>` : ''}
@@ -531,7 +539,7 @@
 
   /* ---------- Most likely to ---------- */
   PH['likely-q'] = function (fresh) {
-    waiting(`${roundChip('Round ' + v.round + ' · Most likely to')}<h1 class="pg-title">${esc(C().prompt)}</h1>`, `Vote for a player on your phone. ${voted()} have voted.`, 'Show the votes now');
+    waiting(`${roundChip('Round ' + v.round + (v.limit ? ' of ' + v.limit : '') + ' · Most likely to')}<h1 class="pg-title">${esc(C().prompt)}</h1>`, `Vote for a player on your phone. ${voted()} have voted.`, 'Show the votes now');
     if (fresh) QS.sfx.go();
   };
   PH['likely-reveal'] = function (fresh) {
@@ -561,7 +569,7 @@
     return `<div class="pg-vs">${side('a', c.a, res ? c.votes.a : [], A, res && A > B)}<span class="pg-or">or</span>${side('b', c.b, res ? c.votes.b : [], B, res && B > A)}</div>`;
   };
   PH['wyr-q'] = function (fresh) {
-    waiting(`${roundChip('Round ' + v.round)}<h1 class="pg-title">Would you rather…</h1>`, `Pick one on your phone. ${voted()} have picked.`, 'Show the results now', { body: sides(C(), false) });
+    waiting(`${roundChip('Round ' + v.round + (v.limit ? ' of ' + v.limit : ''))}<h1 class="pg-title">Would you rather…</h1>`, `Pick one on your phone. ${voted()} have picked.`, 'Show the results now', { body: sides(C(), false) });
     if (fresh) QS.sfx.go();
   };
   PH['wyr-reveal'] = function (fresh) {
@@ -578,7 +586,7 @@
   /* ---------- Fake answer ---------- */
   const LET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   PH['bluff-write'] = function (fresh) {
-    waiting(`${roundChip('Round ' + v.round + ' · Fake answer')}<h1 class="pg-title">${blank(C().q)}</h1>`, `Write a fake answer on your phone that could fool everyone. ${voted()} have written one.`, 'Done writing', { clock: true, more: true });
+    waiting(`${roundChip('Round ' + v.round + (v.limit ? ' of ' + v.limit : '') + ' · Fake answer')}<h1 class="pg-title">${blank(C().q)}</h1>`, `Write a fake answer on your phone that could fool everyone. ${voted()} have written one.`, 'Done writing', { clock: true, more: true });
     if (fresh) QS.sfx.go();
   };
   PH['bluff-vote'] = function (fresh) {
@@ -613,7 +621,7 @@
 
   /* ---------- Closest number ---------- */
   PH['num-q'] = function (fresh) {
-    waiting(`${roundChip('Round ' + v.round + ' · Closest number')}<h1 class="pg-title">${esc(C().q)}</h1>`, `Type your guess on your phone. ${voted()} have guessed.`, 'Show the answer now', { clock: true });
+    waiting(`${roundChip('Round ' + v.round + (v.limit ? ' of ' + v.limit : '') + ' · Closest number')}<h1 class="pg-title">${esc(C().q)}</h1>`, `Type your guess on your phone. ${voted()} have guessed.`, 'Show the answer now', { clock: true });
     if (fresh) QS.sfx.go();
   };
   PH['num-reveal'] = function (fresh) {
@@ -766,6 +774,13 @@
     if (r.right.length) QS.sfx.win(); else QS.sfx.bad();
   };
   PH['draw-end'] = function (fresh) { if (fresh) finalScores('Best artists'); };
+
+  /* ---------- final results, after the last round ---------- */
+  PH.final = function (fresh) {
+    if (!fresh) return;
+    finalScores('Final results');
+    QS.$('#go').onclick = () => act('again');
+  };
 })();
 </script>
 </body>

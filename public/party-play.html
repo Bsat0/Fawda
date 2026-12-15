@@ -121,7 +121,7 @@
       }
       const stepWas = v && v.step;
       v = d; offset = d.serverNow - Date.now();
-      if (v.step !== stepWas) QS.$$('.pg-rank').forEach((e) => e.remove());
+      if (v.step !== stepWas) QS.$$('.pg-lb').forEach((e) => e.remove());
       render(); rankCard();
     }, { onError: (msg, status) => { if (status === 403) { live.stop(); sessionStorage.removeItem('qs_party_' + pin); askName('Please join again.'); } } });
   }
@@ -146,31 +146,60 @@
   let rankShown = -1, rankT = null;
   const place = (n) => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
   function rankCard() {
-    if (!v || !v.gain || !v.me || rankShown === v.step || LB_FINAL.includes(v.phase) || (v.players || []).length < 2) return;
+    if (!v || !(v.gain || ['likely-reveal', 'wyr-reveal', 'bluff-reveal', 'num-reveal', 'odd-end', 'tt-reveal', 'char-reveal', 'draw-reveal', 'maf-end'].includes(v.phase)) || !v.me || rankShown === v.step || LB_FINAL.includes(v.phase) || (v.players || []).length < 2) return;
     rankShown = v.step;
     const step = v.step, wait = Math.max(0, (LB_DELAY[v.phase] || 3800) - ((Date.now() + offset) - v.phaseAt));
     clearTimeout(rankT);
     rankT = setTimeout(() => { if (v.step === step) showRank(); }, wait);
   }
   function showRank() {
-    const gain = v.gain || {}, P = v.players, me = P.find((p) => p.id === v.me.id);
+    const gain = v.gain || {}, P = v.players.slice(), me = P.find((p) => p.id === v.me.id);
     if (!me) return;
     const prev = (p) => p.score - (gain[p.id] || 0);
-    const rank = (val) => 1 + P.filter((p) => val(p) > val(me)).length;
-    const was = rank(prev), now2 = rank((p) => p.score), got = gain[me.id] || 0, d = was - now2;
-    const line = d > 0 ? 'Up ' + d + ' place' + (d > 1 ? 's' : '') + '!' : d < 0 ? 'Down ' + -d + ' place' + (d < -1 ? 's' : '') : now2 === 1 ? 'Still on top!' : 'Same place';
-    QS.$$('.pg-rank').forEach((e) => e.remove());
+    const rankIn = (list, val) => { const out = {}; list.forEach((p, i) => { out[p.id] = i && val(p) === val(list[i - 1]) ? out[list[i - 1].id] : i + 1; }); return out; };
+    const before = P.slice().sort((a, b) => prev(b) - prev(a) || a.name.localeCompare(b.name));
+    const after = P.slice().sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+    const rb = rankIn(before, prev), ra = rankIn(after, (p) => p.score);
+    const d = rb[me.id] - ra[me.id], got = gain[me.id] || 0;
+    const line = d > 0 ? 'Up ' + d + ' place' + (d > 1 ? 's' : '') + '!' : d < 0 ? 'Down ' + -d + ' place' + (d < -1 ? 's' : '') : ra[me.id] === 1 ? 'Still on top!' : 'Same place';
+    const rh = Math.max(40, Math.min(58, Math.floor((window.innerHeight * 0.56) / P.length)));
+    QS.$$('.pg-lb').forEach((e) => e.remove());
     const el = document.createElement('div');
-    el.className = 'pg-rank' + (d > 0 ? ' rise' : d < 0 ? ' fall' : '') + (now2 === 1 ? ' top' : '');
-    const pts = got ? '+' + got + ' point' + (got > 1 ? 's' : '') : 'No points this round';
-    el.innerHTML = `<div class="gn">${pts}</div>
-      <div class="pl"><span class="old">${place(was)}</span><span class="new">${place(now2)}</span></div>
-      <div class="ln">${line} <span>of ${P.length} · ${me.score} ${me.score === 1 ? 'pt' : 'pts'}</span></div>`;
+    el.className = 'pg-lb pg-lb-phone';
+    el.style.setProperty('--rh', rh + 'px');
+    const rows = before.map((p, i) => `<div class="pg-lb-row ${p.id === me.id ? 'me' : ''}" data-id="${p.id}" style="top:${i * rh}px">
+        <span class="rk">${place(rb[p.id])}</span>
+        <span class="av">${QS.figure(p.avatar, Math.round(rh * 0.82), { bg: false })}</span>
+        <span class="nm">${esc(p.name)}${p.id === me.id ? ' (you)' : ''}</span>
+        <span class="mv"></span>
+        ${gain[p.id] ? `<span class="gn">+${gain[p.id]}</span>` : ''}
+        <span class="sc">${prev(p)}</span>
+      </div>`).join('');
+    const head = got ? '+' + got + ' point' + (got > 1 ? 's' : '') + ' for you' : 'No points for you this round';
+    el.innerHTML = `<div class="pg-lb-card"><h2>Leaderboard</h2><p class="pg-lb-sub">${head}</p>
+      <div class="pg-lb-rows" style="height:${rh * P.length}px">${rows}</div>
+      <p class="pg-lb-me"><b>You're ${place(ra[me.id])}</b> · ${line}</p>
+      <p class="small" style="opacity:.7;margin:8px 0 0">Tap to close</p></div>`;
     document.body.appendChild(el);
     el.onclick = () => el.remove();
-    if (d > 0 || (now2 === 1 && got)) { QS.sfx.good(); if (navigator.vibrate) try { navigator.vibrate([30, 60, 30]); } catch (e) { /* */ } }
-    setTimeout(() => el.classList.add('go'), 700);
-    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 450); }, 6500);
+    setTimeout(() => {
+      el.classList.add('go');
+      after.forEach((p) => QS.countUp(el.querySelector(`[data-id="${p.id}"] .sc`), prev(p), p.score, 700));
+    }, 700);
+    setTimeout(() => {
+      after.forEach((p, i) => {
+        const row = el.querySelector(`[data-id="${p.id}"]`);
+        if (!row) return;
+        row.style.top = i * rh + 'px';
+        row.querySelector('.rk').textContent = place(ra[p.id]);
+        const dd = rb[p.id] - ra[p.id], mv = row.querySelector('.mv');
+        if (dd > 0) { mv.textContent = '▲' + dd; mv.className = 'mv rise'; } else if (dd < 0) { mv.textContent = '▼' + -dd; mv.className = 'mv fall'; }
+        row.classList.toggle('lead', ra[p.id] === 1);
+      });
+      el.classList.add('done');
+      if (d > 0 || (ra[me.id] === 1 && got)) { QS.sfx.good(); if (navigator.vibrate) try { navigator.vibrate([30, 60, 30]); } catch (e) { /* */ } }
+    }, 1600);
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 450); }, 9000);
   }
 
   async function tap(target, extra) {
@@ -371,8 +400,8 @@
   const myPts = () => ((C().points || (C().results || {}).points || {})[v.me.id]) || 0;
   const ptsLine = () => (myPts() ? `+${myPts()} point${myPts() === 1 ? '' : 's'} this round.` : 'No points this round.');
   const blank = (q) => esc(q).replace('___', '<span style="display:inline-block;border-bottom:3px solid var(--spark);width:2.2em"></span>');
-  const myPlace = () => { const s = v.players.slice().sort((a, b) => b.score - a.score); return s.findIndex((p) => p.id === v.me.id) + 1; };
-  const finalLook = () => { const n = myPlace(); screen.innerHTML = look(n === 1 ? 'You won!' : `You came ${ord(n)}`, `${QS.num(v.me.score)} points. Watch the big screen.`, n === 1 ? 'cheer' : ''); if (n === 1) { QS.sfx.win(); QS.confetti(80); } };
+  const myPlace = () => { const me = v.players.find((p) => p.id === v.me.id); return 1 + v.players.filter((p) => me && p.score > me.score).length; };
+  const finalLook = () => { const n = myPlace(); screen.innerHTML = look(n === 1 ? 'You won!' : `You came ${ord(n)}`, `${QS.num(v.me.score)} point${v.me.score === 1 ? '' : 's'}. Watch the big screen.`, n === 1 ? 'cheer' : ''); if (n === 1) { QS.sfx.win(); QS.confetti(80); } };
   /** A one-line answer box. After sending, it shows the answer with a way to change it. */
   function textForm(head, opts) {
     const sent = v.myAct && (opts.sent(v.myAct));
@@ -564,6 +593,18 @@
     screen.innerHTML = look(`It was ${esc(c.word || '')}`, ptsLine(), myPts() ? 'cheer' : '');
   };
   PH['draw-end'] = finalLook;
+
+  /* final results: your place, then everyone's */
+  PH.final = function () {
+    finalLook();
+    const ranked = v.players.slice().sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+    let rank = 0;
+    const rows = ranked.map((p, i) => {
+      if (!i || p.score !== ranked[i - 1].score) rank = i + 1;
+      return `<div class="pg-final-row ${p.id === v.me.id ? 'me' : ''} ${rank === 1 ? 'lead' : ''}"><span class="rk">${place(rank)}</span><span class="av">${QS.figure(p.avatar, 40, { bg: false })}</span><span class="nm">${esc(p.name)}${p.id === v.me.id ? ' (you)' : ''}</span><span class="sc">${p.score}</span></div>`;
+    }).join('');
+    screen.insertAdjacentHTML('beforeend', `<div class="pg-final"><h3>Final leaderboard</h3>${rows}</div>`);
+  };
 
   if (!pin) askPin();
   else if (stored()) connect();
