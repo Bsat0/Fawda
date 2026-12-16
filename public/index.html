@@ -3,56 +3,203 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0e1828">
-<title>Fawda — join a game</title>
-<meta name="description" content="Type the game PIN from the big screen and play.">
+<meta name="theme-color" content="#ffd23f">
+<title>Fawda — party games for loud nights</title>
+<meta name="description" content="Fawda (فوضى): party games and live quizzes. The TV runs the game, everyone plays on their phone. Got a PIN? Jump in.">
 <link rel="icon" href="/favicon.svg">
 <link rel="stylesheet" href="/css/app.css">
 <style>
-  .home { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
-  .home main { flex: 1; display: grid; place-items: center; padding: 20px; }
-  .join-card { background: #fff; color: var(--ink); border-radius: 16px; padding: 28px; width: min(420px, 100%); box-shadow: 0 20px 60px rgba(0, 0, 0, .35); }
-  .join-card .pin { font-size: 1.9rem; font-weight: 800; text-align: center; letter-spacing: .18em; font-variant-numeric: tabular-nums; min-height: 70px; }
-  .join-card .pin::placeholder { letter-spacing: .05em; font-weight: 800; font-size: 1.2rem; }
-  .big-logo { text-align: center; margin-bottom: 22px; }
-  .big-logo .logo { font-size: 2.4rem; color: #fff; }
-  .big-logo .logo .mark { width: 48px; height: 48px; border-radius: 12px; } .big-logo .logo .mark svg { width: 26px; height: 26px; }
-  .floaters { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
-  .floaters span { position: absolute; font-size: 2.2rem; opacity: .22; animation: drift 14s linear infinite; }
-  @keyframes drift { from { transform: translateY(110vh) rotate(0); } to { transform: translateY(-20vh) rotate(360deg); } }
-  footer { text-align: center; padding: 14px 0 22px; font-size: .9rem; }
-  footer a { color: rgba(255,255,255,.75); font-weight: 600; }
+  /* ===== Fawda home: yellow, loud, sticker-like ===== */
+  .fw-home {
+    --sun: #ffd23f; --sun-2: #ffb81a; --navy: #142033; --paper: #fffaf0; --hot: #e0533b;
+    --hard: 4px 4px 0 var(--navy);
+    --disp: "Bricolage Grotesque", var(--font);
+    background: var(--sun); color: var(--navy); min-height: 100vh; min-height: 100dvh; overflow-x: clip;
+  }
+  .fw-home a { color: inherit; }
+  .fw-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: max(14px, env(safe-area-inset-top)) 20px 0; max-width: 1180px; margin: 0 auto; }
+  .fw-top .logo { color: var(--navy); }
+  .fw-top .logo .mark { background: var(--navy); }
+  .fw-top .logo .mark path, .fw-top .logo .mark circle { fill: var(--sun); }
+  .fw-host { font-weight: 800; text-decoration: none; padding: 8px 14px; border: 2.5px solid var(--navy); border-radius: 999px; background: var(--paper); box-shadow: 3px 3px 0 var(--navy); white-space: nowrap; }
+  .fw-host:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--navy); }
+  .fw-host:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--navy); }
+  .fw-host:focus-visible { outline: 3px solid var(--navy); outline-offset: 3px; }
+
+  /* hero */
+  .fw-hero { max-width: 1180px; margin: 0 auto; padding: 8px 20px 0; display: grid; gap: 0 56px; grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
+  @media (min-width: 900px) {
+    .fw-hero { grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); grid-template-areas: "pile join" "cast join"; align-items: center; text-align: left; justify-items: start; padding-top: 48px; }
+    .fw-pile-wrap { grid-area: pile; } .fw-join { grid-area: join; justify-self: end; } .fw-cast { grid-area: cast; }
+  }
+
+  /* the pile: FAWDA as tumbling game tiles */
+  .fw-pile-wrap { width: 100%; }
+  .fw-pile { --t: clamp(54px, 17vw, 124px); display: flex; justify-content: center; gap: calc(var(--t) * -.04); margin: 26px 0 0; padding: 0; font-family: var(--disp); font-weight: 800; line-height: 1; }
+  @media (min-width: 900px) { .fw-pile { justify-content: flex-start; } }
+  .fw-tile { all: unset; cursor: pointer; display: grid; place-items: center; width: var(--t); height: var(--t); border-radius: calc(var(--t) * .2); background: var(--bg); color: var(--fg); font-size: calc(var(--t) * .68); border: 3px solid var(--navy); box-shadow: var(--hard); transform: translateY(var(--y)) rotate(var(--r)); animation: fw-drop .8s cubic-bezier(.3, 1.45, .5, 1) both; animation-delay: var(--d); -webkit-tap-highlight-color: transparent; position: relative; }
+  .fw-tile:nth-child(2n) { z-index: 1; }
+  .fw-tile.boing { animation: fw-boing .7s cubic-bezier(.3, 1.6, .5, 1); }
+  @keyframes fw-drop { 0% { transform: translateY(-115vh) rotate(calc(var(--r) * -5)); } 100% { transform: translateY(var(--y)) rotate(var(--r)); } }
+  @keyframes fw-boing { 0% { transform: translateY(var(--y)) rotate(var(--r)); } 40% { transform: translateY(calc(var(--y) - var(--t) * .6)) rotate(calc(var(--r) + 190deg)) scale(1.08); } 100% { transform: translateY(var(--y)) rotate(calc(var(--r) + 360deg)); } }
+  .fw-ar { font-family: system-ui, "Geeza Pro", "Noto Sans Arabic", sans-serif; font-weight: 800; font-size: clamp(1.4rem, 6vw, 2.2rem); margin: 16px 0 0; }
+  .fw-lede { font-size: clamp(1.05rem, 3.8vw, 1.35rem); font-weight: 650; max-width: 28ch; margin: 4px auto 0; line-height: 1.4; text-wrap: balance; }
+  @media (min-width: 900px) { .fw-lede { margin-left: 0; } }
+
+  /* join card */
+  .fw-join { width: min(400px, 100%); background: var(--paper); border: 3px solid var(--navy); border-radius: 22px; box-shadow: 7px 7px 0 var(--navy); padding: 20px 20px 22px; margin-top: 22px; transform: rotate(-1.2deg); text-align: center; }
+  .fw-join h2 { font-family: var(--disp); font-size: 1.7rem; margin: 0 0 2px; letter-spacing: -.02em; }
+  .fw-join p { margin: 0 0 14px; color: #3f4b63; font-size: .95rem; }
+  .fw-pin { display: block; width: 100%; font-family: var(--disp); font-weight: 800; font-size: 2.1rem; text-align: center; letter-spacing: .3em; padding: 12px 0 12px .3em; border: 3px solid var(--navy); border-radius: 14px; color: var(--navy); font-variant-numeric: tabular-nums; text-transform: uppercase; background: #fff; }
+  .fw-pin::placeholder { color: rgba(20,32,51,.25); }
+  .fw-pin:focus { outline: none; box-shadow: 0 0 0 4px var(--sun-2); }
+  .fw-go { all: unset; box-sizing: border-box; cursor: pointer; display: block; width: 100%; margin-top: 14px; padding: 15px; border-radius: 14px; background: var(--navy); color: var(--sun); font-family: var(--disp); font-weight: 800; font-size: 1.35rem; text-align: center; border: 3px solid var(--navy); box-shadow: 4px 4px 0 var(--hot); }
+  .fw-go:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--hot); }
+  .fw-go:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--hot); }
+  .fw-go:focus-visible { outline: 4px solid var(--hot); outline-offset: 3px; }
+  .fw-join .error-box { margin: 0 0 12px; text-align: left; }
+
+  /* the cast */
+  .fw-cast { display: flex; justify-content: center; align-items: flex-end; gap: 0; margin-top: 26px; min-height: 104px; }
+  @media (min-width: 900px) { .fw-cast { justify-content: flex-start; margin-top: 30px; } }
+  .fw-pal { all: unset; cursor: pointer; position: relative; display: block; -webkit-tap-highlight-color: transparent; }
+  .fw-pal:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; border-radius: 10px; }
+  .fw-pal.jump .char-full { animation: fw-jump .6s cubic-bezier(.3, 1.6, .5, 1); }
+  @keyframes fw-jump { 40% { transform: translateY(-34%) rotate(-6deg); } }
+  .fw-say { position: absolute; left: 50%; bottom: 92%; transform: translateX(-50%) scale(0); transform-origin: 50% 100%; background: var(--paper); border: 2.5px solid var(--navy); border-radius: 14px; padding: 4px 10px; font-weight: 800; font-size: .95rem; white-space: nowrap; box-shadow: 2px 2px 0 var(--navy); transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); pointer-events: none; z-index: 2; }
+  .fw-say::after { content: ''; position: absolute; left: 50%; top: 100%; margin-left: -6px; border: 6px solid transparent; border-top-color: var(--navy); }
+  .fw-pal.talk .fw-say { transform: translateX(-50%) scale(1); }
+
+  /* games strip */
+  .fw-sec { max-width: 1180px; margin: 0 auto; padding: 56px 20px 0; }
+  .fw-sec h2 { font-family: var(--disp); font-size: clamp(1.9rem, 6.5vw, 2.8rem); letter-spacing: -.03em; line-height: 1.05; margin: 0 0 8px; text-wrap: balance; }
+  .fw-sec > p { margin: 0 0 20px; font-weight: 600; max-width: 52ch; }
+  .fw-games { display: grid; grid-auto-flow: column; grid-auto-columns: min(220px, 64vw); gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 20px; padding: 8px 20px 22px; margin: 0 -20px; scrollbar-width: none; list-style: none; }
+  .fw-games::-webkit-scrollbar { display: none; }
+  @media (min-width: 1000px) { .fw-games { grid-auto-flow: row; grid-template-columns: repeat(5, 1fr); overflow: visible; margin: 0; padding: 8px 0 0; } }
+  .fw-game { scroll-snap-align: start; background: var(--g-bg); color: #fff; border: 3px solid var(--navy); border-radius: 18px; box-shadow: var(--hard); padding: 16px 16px 18px; transform: rotate(var(--r, 0deg)); display: flex; flex-direction: column; }
+  .fw-game .pg-emb { width: 54px; height: 54px; margin-bottom: 12px; filter: drop-shadow(0 3px 0 rgba(0,0,0,.25)); }
+  .fw-game h3 { font-family: var(--disp); font-size: 1.3rem; margin: 0 0 4px; color: var(--g-acc); line-height: 1.1; }
+  .fw-game p { margin: 0 0 12px; font-size: .92rem; line-height: 1.35; opacity: .92; flex: 1; }
+  .fw-game .n { align-self: flex-start; font-size: .8rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: rgba(0,0,0,.25); }
+
+  /* how a night works (a real sequence, so it is numbered) */
+  .fw-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; counter-reset: s; }
+  @media (min-width: 800px) { .fw-steps { grid-template-columns: repeat(3, 1fr); } }
+  .fw-steps li { counter-increment: s; background: var(--paper); border: 3px solid var(--navy); border-radius: 18px; padding: 16px 18px 18px 72px; position: relative; font-weight: 550; line-height: 1.45; }
+  .fw-steps li::before { content: counter(s); position: absolute; left: 14px; top: 14px; width: 42px; height: 42px; border-radius: 50%; background: var(--navy); color: var(--sun); display: grid; place-items: center; font-family: var(--disp); font-weight: 800; font-size: 1.4rem; }
+  .fw-steps b { display: block; font-family: var(--disp); font-size: 1.15rem; margin-bottom: 2px; }
+  .fw-cta { display: inline-block; margin-top: 24px; padding: 14px 24px; font-family: var(--disp); font-weight: 800; font-size: 1.2rem; text-decoration: none; background: var(--navy); color: var(--sun) !important; border-radius: 14px; box-shadow: 4px 4px 0 var(--hot); }
+  .fw-cta:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--hot); }
+  .fw-cta:focus-visible { outline: 4px solid var(--hot); outline-offset: 3px; }
+
+  .fw-foot { max-width: 1180px; margin: 64px auto 0; padding: 22px 20px calc(26px + env(safe-area-inset-bottom)); border-top: 3px solid var(--navy); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; font-weight: 700; }
+  .fw-foot a { text-decoration: underline; text-underline-offset: 3px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fw-tile, .fw-tile.boing, .fw-pal.jump .char-full { animation: none; }
+    .fw-say { transition: none; }
+  }
 </style>
 </head>
-<body class="game">
-<div class="home">
-  <main>
-    <div style="width:100%;display:grid;place-items:center">
-      <div class="big-logo" id="logo"></div>
-      <form class="join-card" id="join-form" autocomplete="off">
-        <h2 class="center" style="margin-bottom:4px">Join a game</h2>
-        <p class="center muted small">Type the PIN shown on the big screen, or scan its QR code.</p>
-        <div id="join-err" class="error-box hidden" role="alert"></div>
-        <input class="input pin" id="pin" inputmode="text" maxlength="6" placeholder="Game PIN" aria-label="Game PIN or challenge code" autofocus>
-        <button class="btn block lg spark" style="margin-top:14px">Enter</button>
-      </form>
+<body class="fw-home">
+<header class="fw-top">
+  <span id="logo"></span>
+  <a class="fw-host" id="host-link" href="/login.html">Host a game</a>
+</header>
+
+<main>
+  <section class="fw-hero" aria-labelledby="hero-title">
+    <div class="fw-pile-wrap">
+      <h1 id="hero-title" class="fw-pile" aria-label="Fawda"></h1>
+      <p class="fw-ar" lang="ar" dir="rtl">فوضى</p>
+      <p class="fw-lede">Party games for loud nights. The TV runs the game, everyone plays on their phone.</p>
     </div>
-  </main>
-  <footer id="foot"><a href="/login.html">Host login</a></footer>
-</div>
+
+    <form class="fw-join" id="join-form" autocomplete="off">
+      <h2>Got a PIN?</h2>
+      <p>It's on the big screen.</p>
+      <div id="join-err" class="error-box hidden" role="alert"></div>
+      <input class="fw-pin" id="pin" inputmode="text" maxlength="6" placeholder="······" aria-label="Game PIN or challenge code">
+      <button class="fw-go">Jump in</button>
+    </form>
+
+    <div class="fw-cast" id="cast"></div>
+  </section>
+
+  <section class="fw-sec" aria-labelledby="games-title">
+    <h2 id="games-title">Ten ways to ruin a friendship</h2>
+    <p>Lie, vote, act, draw, guess. Play one, or all ten in one night.</p>
+    <ul class="fw-games" id="games"></ul>
+  </section>
+
+  <section class="fw-sec" aria-labelledby="how-title">
+    <h2 id="how-title">How a night works</h2>
+    <p>No app to install, and players don't need an account.</p>
+    <ol class="fw-steps">
+      <li><b>Open a game on the TV</b>The host picks a game on a laptop or TV. A PIN and a QR code appear.</li>
+      <li><b>Everyone joins on their phone</b>Scan the code or type the PIN here, then pick a name and a character.</li>
+      <li><b>Play and argue</b>Answer, vote and bluff. The leaderboard shows after every round.</li>
+    </ol>
+    <a class="fw-cta" id="host-cta" href="/login.html">Host a game</a>
+  </section>
+</main>
+
+<footer class="fw-foot">
+  <span>Fawda · فوضى</span>
+  <a id="foot-link" href="/login.html">Host login</a>
+</footer>
 
 <script src="/js/character.js"></script>
 <script src="/js/common.js"></script>
+<script src="/js/games.js"></script>
 <script>
 (async function () {
-  FW.$('#logo').innerHTML = FW.logoHtml;
-  const { user } = await FW.me();
-  if (user) FW.$('#foot').innerHTML = `<a href="/dashboard.html">Go to your dashboard</a>`;
+  const $ = FW.$, GX = window.FW_GAMES;
+  $('#logo').innerHTML = FW.logoHtml;
 
-  FW.$('#join-form').addEventListener('submit', async (e) => {
+  /* FAWDA: one tile per letter, each in a game's colours */
+  const LET = [['F', 'odd', -9, 6], ['A', 'wyr', 7, -5], ['W', 'faker', -4, 10], ['D', 'number', 10, -3], ['A', 'bluff', -6, 7]];
+  $('#hero-title').innerHTML = LET.map(([ch, id, r, y], i) => {
+    const g = GX.G[id];
+    return `<button type="button" class="fw-tile" tabindex="-1" aria-hidden="true" style="--bg:${g.bg};--fg:${g.acc};--r:${r}deg;--y:${y}px;--d:${(0.12 + i * 0.09).toFixed(2)}s">${ch}</button>`;
+  }).join('');
+  $('#hero-title').addEventListener('click', (e) => {
+    const t = e.target.closest('.fw-tile'); if (!t) return;
+    t.classList.remove('boing'); void t.offsetWidth; t.classList.add('boing');
+    FW.sfx.tick();
+  });
+
+  /* the cast: tap one and they shout something */
+  const SAY = ['Yalla!', 'Shou?!', 'Wallah?!', 'Khalas!', 'Ya3ne…', 'Habibi!', 'Ahla w sahla!', 'Ma ba3ref!'];
+  const n = window.innerWidth < 360 ? 4 : 5, size = window.innerWidth < 900 ? Math.min(76, Math.floor((window.innerWidth - 40) / n)) : 96;
+  $('#cast').innerHTML = Array.from({ length: n }, (_, i) => `<button type="button" class="fw-pal" aria-label="Tap to say hi">${FW.figure(FWChar.random(), size, { bg: false, mode: i === 2 ? 'wave' : '' })}<span class="fw-say" aria-live="polite"></span></button>`).join('');
+  $('#cast').addEventListener('click', (e) => {
+    const p = e.target.closest('.fw-pal'); if (!p) return;
+    p.querySelector('.fw-say').textContent = SAY[Math.floor(Math.random() * SAY.length)];
+    p.classList.remove('jump'); void p.offsetWidth; p.classList.add('jump', 'talk');
+    FW.sfx.join();
+    clearTimeout(p._t); p._t = setTimeout(() => p.classList.remove('talk'), 1400);
+  });
+
+  /* the ten games */
+  const tilt = [-1.5, 1, -0.5, 1.5, -1];
+  $('#games').innerHTML = GX.ORDER.map((id, i) => {
+    const g = GX.G[id];
+    return `<li class="fw-game" style="${GX.varStyle(id)};--r:${tilt[i % tilt.length]}deg">${GX.emblem(id, 54)}<h3>${FW.esc(g.name)}</h3><p>${FW.esc(g.tagline)}</p><span class="n">${g.min}+ players</span></li>`;
+  }).join('');
+
+  const { user } = await FW.me();
+  if (user) {
+    $('#host-link').href = $('#host-cta').href = $('#foot-link').href = '/dashboard.html';
+    $('#foot-link').textContent = 'Your dashboard';
+  }
+
+  /* joining: same rules as before */
+  $('#join-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const err = FW.$('#join-err');
-    const v = FW.$('#pin').value.replace(/\s/g, '').toUpperCase();
+    const err = $('#join-err');
+    const v = $('#pin').value.replace(/\s/g, '').toUpperCase();
     err.classList.add('hidden');
     if (/^\d{6}$/.test(v)) {
       try { await FW.api('GET', '/api/games/' + v); location.href = '/play.html?pin=' + v; }
@@ -65,6 +212,7 @@
     } else {
       err.textContent = 'A game PIN has 6 numbers.';
       err.classList.remove('hidden');
+      $('#pin').focus();
     }
   });
 })();
