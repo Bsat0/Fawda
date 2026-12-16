@@ -7,6 +7,7 @@
 <title>Party game — Fawda</title>
 <link rel="icon" href="/favicon.svg">
 <link rel="stylesheet" href="/css/app.css">
+<script src="/js/lb.js"></script>
 <style>
   .pbox { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 16px 16px 20px; max-width: 620px; width: 100%; margin: 0 auto; }
   .centered { flex: 1; display: grid; place-items: center; text-align: center; }
@@ -113,6 +114,7 @@
     if (!s) return askName();
     screen.innerHTML = '<div class="centered"><p>Connecting…</p></div>';
     live = FW.live(`/api/party/${pin}/state?pid=${encodeURIComponent(s.playerId)}&key=${encodeURIComponent(s.key)}`, (d) => {
+      if (d.settings && d.settings.lang === 'lb' && window.FW_LANG !== 'lb' && !localStorage.getItem('fw_lang_set')) { localStorage.setItem('fw_lang', 'lb'); location.reload(); return; }
       if (d.phase === 'kicked' || d.phase === 'closed') {
         live.stop(); sessionStorage.removeItem('fw_party_' + pin);
         FW.$('#me-bar').classList.add('hidden');
