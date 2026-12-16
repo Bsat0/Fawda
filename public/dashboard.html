@@ -3,21 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffd23f">
 <title>Dashboard — Fawda</title>
 <link rel="icon" href="/favicon.svg">
 <link rel="stylesheet" href="/css/app.css">
 <style>
   .hello { display: flex; align-items: center; gap: 16px; }
-  .hello .av { width: 56px; height: 56px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-size: 1.2rem; font-weight: 800; }
+  .hello .av { width: 56px; height: 56px; border-radius: 50%; background: var(--navy); color: var(--sun); border: 3px solid var(--navy); box-shadow: 3px 3px 0 var(--hot); font-family: var(--disp); display: grid; place-items: center; font-size: 1.2rem; font-weight: 800; }
   .quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 28px; }
   .quick a { text-decoration: none; color: var(--ink); display: flex; gap: 14px; align-items: center; }
   .quick a:hover { transform: translateY(-2px); }
   .quick a { transition: transform .12s; }
-  .quick .ic { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; font-size: 1.6rem; color: #fff; flex: none; }
+  .quick .ic { width: 52px; height: 52px; border-radius: 14px; border: 2.5px solid var(--navy); box-shadow: 2px 2px 0 var(--navy); display: grid; place-items: center; font-size: 1.6rem; color: #fff; flex: none; }
   .section-title { display: flex; align-items: center; gap: 10px; margin: 6px 0 14px; }
   .section-title h2 { margin: 0; font-size: 1.2rem; }
   .menu { position: relative; }
-  .menu-pop { position: absolute; right: 0; bottom: 44px; background: #fff; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.18); padding: 6px; min-width: 160px; z-index: 5; }
+  .menu-pop { position: absolute; right: 0; bottom: 44px; background: var(--paper); border: 2.5px solid var(--navy); border-radius: 12px; box-shadow: 4px 4px 0 var(--navy); padding: 6px; min-width: 160px; z-index: 5; }
   .menu-pop button { display: block; width: 100%; text-align: left; font: inherit; font-weight: 700; padding: 10px 12px; border: 0; background: none; border-radius: 8px; cursor: pointer; }
   .menu-pop button:hover { background: var(--soft); }
   .menu-pop button.del { color: var(--danger); }
