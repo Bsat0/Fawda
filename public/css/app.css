@@ -772,3 +772,25 @@ body.game .me-bar .score { background: var(--sun); color: var(--navy); border: 2
 body.game .panel { background: var(--paper); border: 3px solid #0b1220; box-shadow: 7px 7px 0 rgba(0, 0, 0, .5); }
 body.game .secret { border: 3px solid #0b1220; box-shadow: 6px 6px 0 rgba(0, 0, 0, .45); }
 .tabs { scrollbar-width: none; } .tabs::-webkit-scrollbar { display: none; }
+/* EN / Lebnene switch */
+.fw-lang { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; padding: 3px; border: 2.5px solid var(--navy); border-radius: 999px; background: var(--paper); box-shadow: 2px 2px 0 var(--navy); font-family: var(--disp); font-weight: 800; font-size: .82rem; color: var(--navy); white-space: nowrap; flex: none; }
+.fw-lang span { padding: 4px 9px; border-radius: 999px; }
+.fw-lang span.on { background: var(--navy); color: var(--sun); }
+.fw-lang:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
+.fw-lang:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--navy); }
+.fw-top .fw-lang { margin-left: auto; margin-right: 8px; }
+.nav .fw-lang { margin: 0 8px 0 auto; }
+.game-top .fw-lang { border-color: rgba(255, 255, 255, .6); background: rgba(0, 0, 0, .25); color: #fff; box-shadow: none; }
+.game-top .fw-lang span.on { background: var(--sun); color: var(--navy); }
+.fw-lang.float { position: fixed; top: 10px; right: 10px; z-index: 50; }
+@media (max-width: 480px) {
+  .fw-lang { font-size: .72rem; padding: 2px; }
+  .fw-lang span { padding: 3px 6px; }
+  .nav .fw-lang { margin: 0 4px 0 auto; }
+  .nav .logo .ar { display: none; }
+}
+@media (max-width: 480px) {
+  .fw-top [lang="ar"] { display: none; }
+  .fw-top .fw-lang { margin-right: 6px; }
+  .fw-top .fw-host { padding: 8px 10px; font-size: .85rem; white-space: nowrap; }
+}
