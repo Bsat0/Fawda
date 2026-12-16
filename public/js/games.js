@@ -126,5 +126,15 @@
     el.classList.add('pg-themed');
   }
 
+  if (window.FW_LANG === 'lb' && window.FW_LB) {
+    for (const id in window.FW_LB.G) {
+      const [name, tagline, text, wm, cut] = window.FW_LB.G[id], g = G[id]; if (!g) continue;
+      Object.assign(g, { name, tagline, text });
+      if (cut) { g.wm = () => { let i = 0; return cut.map((w) => `<span class="wm-word">${w.split('').map((c) => `<span class="wm-cut" style="--r:${[-6, 4, -3, 7, -5, 3, -7, 5, -4, 6][i++ % 10]}deg">${c}</span>`).join('')}</span>`).join(''); }; }
+      else if (id === 'draw') { g.wm = () => wm.split('').map((c, i) => (c === ' ' ? ' ' : `<span style="color:${['#ffe36b', '#ff9cc0', '#8fd3ff', '#b9f3a0', '#ffffff', '#ffb46b'][i % 6]}">${c}</span>`)).join(''); }
+      else g.wm = () => wm;
+    }
+    GROUPS.forEach((gr) => { gr[0] = window.FW_LB.GROUPS[gr[0]] || gr[0]; });
+  }
   window.FW_GAMES = { G, ORDER, GROUPS, vars, varStyle, background, emblem, wordmark, apply };
 })();
