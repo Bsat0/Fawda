@@ -43,7 +43,7 @@
       text: 'Two choices, one tap. See how the group splits, and score when you side with the majority.',
       bg: '#b8432f', deep: '#2f4fb0', acc: '#ffd23f', split: true,
       emblem: '<rect x="29" y="10" width="6" height="48" rx="2" class="w"/><path class="red" d="M30 14H10l-6 7 6 7h20z"/><path class="blue" d="M34 30h20l6 7-6 7H34z"/>',
-      motif: () => tile(80, 80, '<text x="10" y="40" font-family="sans-serif" font-weight="800" font-size="26" fill="#fff" opacity=".06">or</text>'),
+      motif: () => tile(80, 80, '<text x="10" y="40" font-family="sans-serif" font-weight="800" font-size="26" fill="#fff" opacity=".06">' + (window.FW_LB && window.FW_LB.G ? 'أو' : 'or') + '</text>'),
       wm: () => '<span class="wm-a">Would you</span> <span class="wm-b">rather</span>',
     },
     truths: {
@@ -126,15 +126,18 @@
     el.classList.add('pg-themed');
   }
 
-  if (window.FW_LANG === 'lb' && window.FW_LB) {
-    for (const id in window.FW_LB.G) {
-      const [name, tagline, text, wm, cut] = window.FW_LB.G[id], g = G[id]; if (!g) continue;
-      Object.assign(g, { name, tagline, text });
-      if (cut) { g.wm = () => { let i = 0; return cut.map((w) => `<span class="wm-word">${w.split('').map((c) => `<span class="wm-cut" style="--r:${[-6, 4, -3, 7, -5, 3, -7, 5, -4, 6][i++ % 10]}deg">${c}</span>`).join('')}</span>`).join(''); }; }
-      else if (id === 'draw') { g.wm = () => wm.split('').map((c, i) => (c === ' ' ? ' ' : `<span style="color:${['#ffe36b', '#ff9cc0', '#8fd3ff', '#b9f3a0', '#ffffff', '#ffb46b'][i % 6]}">${c}</span>`)).join(''); }
-      else g.wm = () => wm;
+  /* Arabic or Lebanese names (from lb.js). Arabic letters join, so effects work on whole words, never single letters. */
+  if (window.FW_LB && window.FW_LB.G) {
+    const L = window.FW_LB.G, cols = ['#ffe36b', '#ff9cc0', '#8fd3ff', '#b9f3a0', '#ffffff', '#ffb46b'];
+    for (const id in L) {
+      const g = G[id]; if (!g) continue;
+      const [name, tagline, text, wm, cut] = L[id], label = wm || name;
+      Object.assign(g, { name, tagline }); if (text) g.text = text;
+      if (id === 'bluff') g.wm = () => (cut || label.split(' ')).map((w, i) => `<span class="wm-word"><span class="wm-cut" style="--r:${[-5, 4, -3, 6][i % 4]}deg">${w}</span></span>`).join(' ');
+      else if (id === 'draw') g.wm = () => label.split(' ').map((w, i) => `<span style="color:${cols[i % 6]}">${w}</span>`).join(' ');
+      else g.wm = () => label;
     }
-    GROUPS.forEach((gr) => { gr[0] = window.FW_LB.GROUPS[gr[0]] || gr[0]; });
+    if (window.FW_LB.GROUPS) GROUPS.forEach((gr) => { gr[0] = window.FW_LB.GROUPS[gr[0]] || gr[0]; });
   }
   window.FW_GAMES = { G, ORDER, GROUPS, vars, varStyle, background, emblem, wordmark, apply };
 })();
