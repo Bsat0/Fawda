@@ -778,19 +778,31 @@ body.game .secret { border: 3px solid #0b1220; box-shadow: 6px 6px 0 rgba(0, 0, 
 .fw-lang span.on { background: var(--navy); color: var(--sun); }
 .fw-lang:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
 .fw-lang:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--navy); }
-.fw-top .fw-lang { margin-left: auto; margin-right: 8px; }
-.nav .fw-lang { margin: 0 8px 0 auto; }
+.fw-top .fw-lang { margin-inline-start: auto; margin-inline-end: 8px; }
+.nav .fw-lang { margin-inline: auto 8px; }
 .game-top .fw-lang { border-color: rgba(255, 255, 255, .6); background: rgba(0, 0, 0, .25); color: #fff; box-shadow: none; }
 .game-top .fw-lang span.on { background: var(--sun); color: var(--navy); }
 .fw-lang.float { position: fixed; top: 10px; right: 10px; z-index: 50; }
 @media (max-width: 480px) {
   .fw-lang { font-size: .72rem; padding: 2px; }
   .fw-lang span { padding: 3px 6px; }
-  .nav .fw-lang { margin: 0 4px 0 auto; }
+  .nav .fw-lang { margin-inline: auto 4px; }
   .nav .logo .ar { display: none; }
 }
 @media (max-width: 480px) {
-  .fw-top [lang="ar"] { display: none; }
-  .fw-top .fw-lang { margin-right: 6px; }
+  .fw-top [lang="ar"]:not(.fw-lang span) { display: none; }
+  .fw-top .fw-lang { margin-inline-end: 6px; }
   .fw-top .fw-host { padding: 8px 10px; font-size: .85rem; white-space: nowrap; }
 }
+/* Arabic and Lebanese: right to left, an Arabic face everywhere (the Latin faces have no Arabic letters),
+   and no letter-spacing, which would pull joined Arabic letters apart */
+html.ar body, html.ar body *:not(svg):not(svg *) { font-family: "Baloo Bhaijaan 2", "Plus Jakarta Sans", system-ui, sans-serif !important; letter-spacing: 0 !important; }
+html.ar body { line-height: 1.6; }
+html.ar .fw-lang span[lang="en"] { font-family: "Bricolage Grotesque", sans-serif !important; }
+html.ar input, html.ar textarea { text-align: start; }
+html.ar .pg-wm { line-height: 1.25; }
+html.ar [dir="ltr"], html.ar .pin, html.ar .pg-pin { direction: ltr; unicode-bidi: isolate; }
+/* home: the character row shrinks to fit small phones instead of running off the side */
+.fw-cast { max-width: 100%; direction: ltr; }
+.fw-cast > * { flex: 0 1 auto; min-width: 0; }
+.fw-cast .char-full, .fw-cast svg { max-width: 100%; height: auto; }
