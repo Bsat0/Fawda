@@ -73,9 +73,9 @@
       const val = FW.$('#pin').value.replace(/\s/g, '').toUpperCase();
       if (/^[A-Z0-9]{6}$/.test(val) && !/^\d{6}$/.test(val)) { location.href = '/challenge.html?code=' + val; return; }
       if (!/^\d{6}$/.test(val)) return askPin('A game PIN has 6 numbers.');
-      try { await FW.api('GET', '/api/games/' + val); pin = val; history.replaceState(null, '', '/play.html?pin=' + pin); askName(); }
+      try { const g = await FW.api('GET', '/api/games/' + val); pin = val; history.replaceState(null, '', '/play.html?pin=' + pin); if ((window.FW_LB && FW_LB.follow(pin, g.lang))) return; askName(); }
       catch (ex) {
-        try { await FW.api('GET', '/api/party/' + val); location.href = '/party-play.html?pin=' + val; }
+        try { const g = await FW.api('GET', '/api/party/' + val); (window.FW_LB && FW_LB.follow(val, g.lang)); location.href = '/party-play.html?pin=' + val; }
         catch (ex2) { askPin(ex.message); }
       }
     };
@@ -85,8 +85,9 @@
   async function askName(msg) {
     let info;
     try { info = await FW.api('GET', '/api/games/' + pin); } catch (ex) {
-      try { await FW.api('GET', '/api/party/' + pin); location.href = '/party-play.html?pin=' + pin; return; } catch (ex2) { return askPin(ex.message); }
+      try { const g = await FW.api('GET', '/api/party/' + pin); (window.FW_LB && FW_LB.follow(pin, g.lang)); location.href = '/party-play.html?pin=' + pin; return; } catch (ex2) { return askPin(ex.message); }
     }
+    if ((window.FW_LB && FW_LB.follow(pin, info.lang))) return;
     const me = { avatar: FW.myCharacter() };
     me.color = FW.charColor(me.avatar);
     const lastName = localStorage.getItem('fw_nick') || '';
@@ -120,6 +121,7 @@
     if (!s) return askName();
     screen.innerHTML = `<div class="centered"><p>Connecting…</p></div>`;
     es = FW.live(`/api/games/${pin}/state?role=player&pid=${encodeURIComponent(s.playerId)}&key=${encodeURIComponent(s.key)}`, (d) => {
+      if ((window.FW_LB && FW_LB.follow(pin, d.lang))) { es.stop(); return; }
       if (d.state === 'kicked') { es.stop(); sessionStorage.removeItem('fw_play_' + pin); return message('You were removed from the game', 'Ask the host if you want to join again.'); }
       if (d.state === 'closed') { es.stop(); sessionStorage.removeItem('fw_play_' + pin); return message(d.message || 'The game has ended', 'Thanks for playing.'); }
       v = d; offset = v.serverNow - Date.now();

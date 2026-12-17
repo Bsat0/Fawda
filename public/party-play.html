@@ -79,7 +79,7 @@
       e.preventDefault();
       const val = FW.$('#pin').value.replace(/\s/g, '');
       if (!/^\d{6}$/.test(val)) return askPin('A PIN has 6 numbers.');
-      try { await FW.api('GET', '/api/party/' + val); pin = val; history.replaceState(null, '', '/party-play.html?pin=' + pin); askName(); }
+      try { const g = await FW.api('GET', '/api/party/' + val); pin = val; history.replaceState(null, '', '/party-play.html?pin=' + pin); if ((window.FW_LB && FW_LB.follow(pin, g.lang))) return; askName(); }
       catch (ex) { askPin(ex.message); }
     };
   }
@@ -120,6 +120,7 @@
         screen.innerHTML = `<div class="centered"><div><h2>${d.phase === 'kicked' ? 'You were removed from the room' : esc(d.message || 'The room has closed')}</h2><a class="btn spark" href="/party-play.html">Join another room</a></div></div>`;
         return;
       }
+      if ((window.FW_LB && FW_LB.follow(pin, d.settings && d.settings.lang))) { live.stop(); return; }
       const stepWas = v && v.step;
       v = d; offset = d.serverNow - Date.now();
       if (v.step !== stepWas) FW.$$('.pg-lb').forEach((e) => e.remove());
@@ -609,7 +610,7 @@
 
   if (!pin) askPin();
   else if (stored()) connect();
-  else askName();
+  else { askName(); FW.api('GET', '/api/party/' + pin).then((g) => (window.FW_LB && FW_LB.follow(pin, g.lang))).catch(() => {}); }
 })();
 </script>
 </body>

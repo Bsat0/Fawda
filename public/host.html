@@ -88,6 +88,7 @@
   let live = null;
   live = FW.live(`/api/games/${pin}/state?role=host&key=${encodeURIComponent(key)}`, (data) => {
     if (data.state === 'closed') { live.stop(); return closed(data.message); }
+    if (window.FW_LB && FW_LB.follow(pin, data.settings && data.settings.lang)) { live.stop(); return; }
     v = data; offset = v.serverNow - Date.now();
     render();
   }, { onError: (msg, status) => { if (status === 403 || status === 404) { live.stop(); closed(msg); } } });

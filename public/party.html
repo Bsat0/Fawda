@@ -83,8 +83,10 @@
       FW.$$('[data-g]').forEach((b) => { b.onclick = () => { const y = window.scrollY; pick = b.dataset.g; paint(); window.scrollTo(0, y); }; });
       FW.$('#open').onclick = async () => {
         try {
-          const r = await FW.api('POST', '/api/party', { game: pick, lang: 'lb' });
+          const lang = window.FW_LANG === 'lb' ? 'lb' : 'en';
+          const r = await FW.api('POST', '/api/party', { game: pick, lang });
           sessionStorage.setItem('fw_phost_' + r.pin, r.hostKey);
+          (window.FW_LB && FW_LB.follow(r.pin, lang));
           location.href = '/party.html?pin=' + r.pin;
         } catch (e) { FW.toast(e.message, true); }
       };
@@ -111,6 +113,7 @@
 
   const live = FW.live(`/api/party/${pin}/state?role=host&key=${encodeURIComponent(key)}`, (d) => {
     if (d.phase === 'closed') { live.stop(); screen.innerHTML = `<div class="stage"><div class="grow center"><h1>${esc(d.message || 'Room closed')}</h1><p><a class="btn" href="/dashboard.html">Back to dashboard</a></p></div></div>`; return; }
+    if (window.FW_LB && FW_LB.follow(pin, d.settings && d.settings.lang)) { live.stop(); return; }
     v = d; offset = v.serverNow - Date.now();
     render();
   }, { every: 700, onError: (msg, status) => { if (status === 403) { live.stop(); screen.innerHTML = `<div class="stage"><div class="grow center"><h1>This room isn't open here</h1><p><a class="btn" href="/party.html">Open a new room</a></p></div></div>`; } } });
@@ -253,7 +256,7 @@
       <div class="bar">
         <div class="pg-chips" role="group" aria-label="Game">${Object.entries(GAMES).map(([k, x]) => `<button type="button" data-game="${k}" class="${k === v.game ? 'on' : ''}" aria-pressed="${k === v.game}">${x.name}</button>`).join('')}</div>
         <div class="settings">
-          ${v.game === 'odd' ? `<label>Words <select class="input" id="cat"><option value="">Mixed</option>${(catsBy.lb || cats).map((c) => `<option ${c === v.settings.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>` : v.game === 'mafia' ? `<label><input type="checkbox" id="reveal" ${v.settings.revealRoles ? 'checked' : ''}> Show roles when players are out</label>` : ''}
+          ${v.game === 'odd' ? `<label>Words <select class="input" id="cat"><option value="">Mixed</option>${(catsBy[v.settings.lang] || cats).map((c) => `<option ${c === v.settings.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>` : v.game === 'mafia' ? `<label><input type="checkbox" id="reveal" ${v.settings.revealRoles ? 'checked' : ''}> Show roles when players are out</label>` : ''}
           ${v.game === 'mafia' ? '' : ['truths', 'charades', 'draw'].includes(v.game)
             ? `<label>Rounds <select class="input" id="turns">${[1, 2, 3, 4].map((n) => `<option value="${n}" ${n === (v.settings.turns || 1) ? 'selected' : ''}>${n} (everyone gets ${n === 1 ? 'a turn' : n + ' turns'})</option>`).join('')}</select></label>`
             : `<label>Rounds <select class="input" id="rounds">${[3, 5, 10, 15, 20, 30].map((n) => `<option value="${n}" ${n === (v.settings.rounds || 10) ? 'selected' : ''}>${n} rounds</option>`).join('')}</select></label>`}

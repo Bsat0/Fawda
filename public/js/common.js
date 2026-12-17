@@ -149,8 +149,10 @@
   FW.hostQuiz = async function (quizId) {
     try {
       await FW.requireUser();
-      const r = await FW.api('POST', '/api/games', { quizId });
+      const lang = window.FW_LANG === 'en' ? 'en' : 'lb';
+      const r = await FW.api('POST', '/api/games', { quizId, lang });
       sessionStorage.setItem('fw_host_' + r.pin, r.hostKey);
+      if (window.FW_LB && FW_LB.follow) FW_LB.follow(r.pin, lang);
       location.href = '/host.html?pin=' + r.pin;
     } catch (e) { if (e.message !== 'login') FW.toast(e.message, true); }
   };

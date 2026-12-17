@@ -203,9 +203,9 @@
     const v = $('#pin').value.replace(/\s/g, '').toUpperCase();
     err.classList.add('hidden');
     if (/^\d{6}$/.test(v)) {
-      try { await FW.api('GET', '/api/games/' + v); location.href = '/play.html?pin=' + v; }
+      try { const g = await FW.api('GET', '/api/games/' + v); (window.FW_LB && FW_LB.follow(v, g.lang)); location.href = '/play.html?pin=' + v; }
       catch (ex) {
-        try { await FW.api('GET', '/api/party/' + v); location.href = '/party-play.html?pin=' + v; }
+        try { const g = await FW.api('GET', '/api/party/' + v); (window.FW_LB && FW_LB.follow(v, g.lang)); location.href = '/party-play.html?pin=' + v; }
         catch (ex2) { err.textContent = ex.message; err.classList.remove('hidden'); }
       }
     } else if (/^[A-Z0-9]{6}$/.test(v)) {
