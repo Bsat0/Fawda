@@ -114,7 +114,6 @@
     if (!s) return askName();
     screen.innerHTML = '<div class="centered"><p>Connecting…</p></div>';
     live = FW.live(`/api/party/${pin}/state?pid=${encodeURIComponent(s.playerId)}&key=${encodeURIComponent(s.key)}`, (d) => {
-      if (d.settings && d.settings.lang === 'lb' && window.FW_LANG !== 'lb' && !localStorage.getItem('fw_lang_set')) { localStorage.setItem('fw_lang', 'lb'); location.reload(); return; }
       if (d.phase === 'kicked' || d.phase === 'closed') {
         live.stop(); sessionStorage.removeItem('fw_party_' + pin);
         FW.$('#me-bar').classList.add('hidden');
