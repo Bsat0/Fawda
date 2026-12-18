@@ -261,6 +261,7 @@
           ${v.game === 'mafia' ? '' : ['truths', 'charades', 'draw'].includes(v.game)
             ? `<label>Rounds <select class="input" id="turns">${[1, 2, 3, 4].map((n) => `<option value="${n}" ${n === (v.settings.turns || 1) ? 'selected' : ''}>${n} (everyone gets ${n === 1 ? 'a turn' : n + ' turns'})</option>`).join('')}</select></label>`
             : `<label>Rounds <select class="input" id="rounds">${[3, 5, 10, 15, 20, 30].map((n) => `<option value="${n}" ${n === (v.settings.rounds || 10) ? 'selected' : ''}>${n} rounds</option>`).join('')}</select></label>`}
+          ${v.game === 'number' ? `<label>Time to answer <select class="input" id="numsecs">${[15, 30, 45, 60, 90, 120].map((s) => `<option value="${s}" ${s === (v.settings.numSecs || 45) ? 'selected' : ''}>${s <= 90 ? s + ' sec' : s / 60 + ' min'}</option>`).join('')}</select></label>` : ''}
           ${['odd', 'faker', 'mafia'].includes(v.game) ? `<label>Talk time <select class="input" id="talk">${[60, 120, 180, 240, 300].map((s) => `<option value="${s}" ${s === v.settings.talkSecs ? 'selected' : ''}>${s / 60} min</option>`).join('')}</select></label>` : ''}
         </div>
       </div>
@@ -281,6 +282,7 @@
     if (FW.$('#cat')) FW.$('#cat').onchange = (e) => act('settings', { category: e.target.value });
     if (FW.$('#topic')) FW.$('#topic').onchange = (e) => act('settings', { topic: e.target.value });
     if (FW.$('#reveal')) FW.$('#reveal').onchange = (e) => act('settings', { revealRoles: e.target.checked });
+    if (FW.$('#numsecs')) FW.$('#numsecs').onchange = (e) => act('settings', { numSecs: Number(e.target.value) });
     if (FW.$('#talk')) FW.$('#talk').onchange = (e) => act('settings', { talkSecs: Number(e.target.value) });
     if (FW.$('#rounds')) FW.$('#rounds').onchange = (e) => act('settings', { rounds: Number(e.target.value) });
     if (FW.$('#turns')) FW.$('#turns').onchange = (e) => act('settings', { turns: Number(e.target.value) });
